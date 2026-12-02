@@ -36,6 +36,22 @@
   /* Border Radius */
   --radius-sm: 2px;
   --radius-md: 4px;
+
+  /* Admin shell */
+  --admin-sidebar-width: 248px;
+  --admin-sidebar-bg: #F7F4EE;
+  --admin-sidebar-border: #E5E1DA;
+  --admin-sidebar-text: #4A453F;
+  --admin-sidebar-muted: #6B645B;
+  --admin-sidebar-hover-bg: #EFEAE2;
+  --admin-sidebar-active-bg: #EAE3D8;
+  --admin-accent: #73614F;
+  --admin-radius: 8px;
+  --admin-nav-item-height: 40px;
+  --admin-topbar-height: 52px;
+  --admin-topbar-height-mobile: 56px;
+  --admin-main-pad-x: clamp(20px, 3vw, 48px);
+  --admin-transition: 150ms ease;
 }
 
 * {
