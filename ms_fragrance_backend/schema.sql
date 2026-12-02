@@ -352,6 +352,17 @@ CREATE INDEX IF NOT EXISTS seo_settings_route_idx ON seo_settings (route_path);
 CREATE INDEX IF NOT EXISTS seo_settings_product_idx ON seo_settings (product_id);
 CREATE INDEX IF NOT EXISTS seo_settings_page_type_idx ON seo_settings (page_type);
 
+-- ── Analytics dashboard indexes ─────────────────────────────────────────
+-- Support the read-only aggregate queries in
+-- src/modules/analytics/analytics.repository.js. Mirrors analytics_indexes.sql.
+CREATE INDEX IF NOT EXISTS orders_created_at_idx ON public.orders (created_at);
+CREATE INDEX IF NOT EXISTS orders_status_idx ON public.orders (status);
+CREATE INDEX IF NOT EXISTS orders_payment_status_idx ON public.orders (payment_status);
+CREATE INDEX IF NOT EXISTS order_items_product_idx ON public.order_items (product_id);
+CREATE INDEX IF NOT EXISTS returns_created_at_idx ON public.returns (created_at);
+CREATE INDEX IF NOT EXISTS return_refunds_refunded_at_idx ON public.return_refunds (refunded_at);
+CREATE INDEX IF NOT EXISTS users_created_at_idx ON public.users (created_at);
+
 -- Constraint: page_type must be a recognized public page type.
 DO $$
 BEGIN

@@ -43,4 +43,8 @@ import './integration/customer/order-stock-deduction.test.js';
 import './integration/products/product-route-wiring.test.js';
 import './integration/products/product-activate-deactivate-route-wiring.test.js';
 import './unit/database/postgres-database-init.test.js';
+import './unit/analytics/date-range.test.js';
+import './unit/analytics/summary-usecase.test.js';
+import './unit/analytics/revenue-usecase.test.js';
+import './unit/analytics/order-status-usecase.test.js';
 import './e2e/products/product-put.e2e.test.js';

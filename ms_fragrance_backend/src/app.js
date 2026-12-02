@@ -12,7 +12,7 @@ import { createPaymentWebhookRouter } from './modules/customer/payment-webhook.r
 import { checkDatabaseConnection } from './shared/database/index.js';
 
 const app = express();
-const { productRouter, catalogRouter, authRouter, settingsRouter, seoRouter, customerRouter, usersRouter, ordersRouter, returnsRouter } = createContainer();
+const { productRouter, catalogRouter, authRouter, settingsRouter, seoRouter, customerRouter, usersRouter, ordersRouter, returnsRouter, analyticsRouter } = createContainer();
 const uploadDir = config.uploads.directory;
 
 // Webhook router needs the raw body before express.json() strips it.
@@ -39,6 +39,7 @@ app.use('/api/customer', customerRouter);
 app.use('/api/users', usersRouter);
 app.use('/api/orders', ordersRouter);
 app.use('/api/returns', returnsRouter);
+app.use('/api/analytics', analyticsRouter);
 
 app.get('/api/health', (req, res) => {
     res.json({
