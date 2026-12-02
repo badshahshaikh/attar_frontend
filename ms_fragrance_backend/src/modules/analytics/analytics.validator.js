@@ -17,7 +17,7 @@ function parseBoolean(value) {
 /**
  * Parse the shared analytics query parameters.
  * @param {Object} query - Express req.query
- * @returns {{range:string|undefined,from:string|undefined,to:string|undefined,granularity:string|undefined,compare:boolean}}
+ * @returns {{range:string|undefined,from:string|undefined,to:string|undefined,granularity:string|undefined,compare:boolean,limit:number,lowStockThreshold:number}}
  */
 export function parseAnalyticsQuery(query = {}) {
     const range = typeof query.range === 'string' && query.range.trim() ? query.range.trim() : undefined;
@@ -40,5 +40,27 @@ export function parseAnalyticsQuery(query = {}) {
         to,
         granularity: rawGranularity,
         compare: parseBoolean(query.compare),
+        limit: parseLimit(query.limit),
+        lowStockThreshold: parseLowStockThreshold(query.lowStockThreshold),
     };
+}
+
+/** Parse a list limit (default 10, max 50). */
+function parseLimit(value) {
+    if (value === undefined || value === null || value === '') return 10;
+    const n = Number(value);
+    if (!Number.isInteger(n) || n < 1) {
+        throw new ValidationError('limit must be a positive integer');
+    }
+    return Math.min(50, n);
+}
+
+/** Parse the low-stock threshold (default 5, non-negative integer). */
+function parseLowStockThreshold(value) {
+    if (value === undefined || value === null || value === '') return 5;
+    const n = Number(value);
+    if (!Number.isInteger(n) || n < 0) {
+        throw new ValidationError('lowStockThreshold must be a non-negative integer');
+    }
+    return n;
 }

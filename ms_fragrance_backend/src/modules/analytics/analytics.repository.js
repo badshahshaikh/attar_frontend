@@ -218,6 +218,232 @@ function createAnalyticsRepository({ query }) {
                 throw error;
             }
         },
+
+        // ── Customers ───────────────────────────────────────────────────────
+        // Guest orders (user_id IS NULL) are excluded from every customer metric.
+
+        /** Daily new-customer counts (IST day) for the growth series. */
+        async getNewCustomersDaily(from, to) {
+            const sql = `
+                SELECT
+                    to_char(created_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS day,
+                    COUNT(*)::int AS new
+                FROM public.users
+                WHERE role = 'customer'
+                  AND created_at >= $1 AND created_at < $2
+                GROUP BY 1
+                ORDER BY 1
+            `;
+            try {
+                const result = await query(sql, [from.toISOString(), to.toISOString()]);
+                return result.rows.map((row) => ({ day: row.day, new: toNumber(row.new) }));
+            } catch (error) {
+                logger.error('[ANALYTICS_NEW_CUSTOMERS_DAILY_ERROR]', { errorMessage: error.message });
+                throw error;
+            }
+        },
+
+        /**
+         * First-time vs repeat buyers among customers with a qualifying order in
+         * the window. Repeat = a qualifying order before the window OR 2+ in it.
+         */
+        async getCustomerBuyerStats(from, to) {
+            const sql = `
+                WITH window_orders AS (
+                    SELECT user_id, COUNT(*)::int AS in_window
+                    FROM public.orders
+                    WHERE created_at >= $1 AND created_at < $2
+                      AND user_id IS NOT NULL
+                      AND ${QUALIFYING_ORDER_SQL}
+                    GROUP BY user_id
+                ),
+                prior AS (
+                    SELECT DISTINCT user_id
+                    FROM public.orders
+                    WHERE created_at < $1
+                      AND user_id IS NOT NULL
+                      AND ${QUALIFYING_ORDER_SQL}
+                )
+                SELECT
+                    COUNT(*)::int AS buyers,
+                    COUNT(*) FILTER (WHERE w.in_window >= 2 OR p.user_id IS NOT NULL)::int AS repeat_buyers,
+                    COUNT(*) FILTER (WHERE w.in_window = 1 AND p.user_id IS NULL)::int AS first_time_buyers
+                FROM window_orders w
+                LEFT JOIN prior p ON p.user_id = w.user_id
+            `;
+            try {
+                const result = await query(sql, [from.toISOString(), to.toISOString()]);
+                const row = result.rows[0] || {};
+                return {
+                    buyers: toNumber(row.buyers),
+                    repeatBuyers: toNumber(row.repeat_buyers),
+                    firstTimeBuyers: toNumber(row.first_time_buyers),
+                };
+            } catch (error) {
+                logger.error('[ANALYTICS_CUSTOMER_BUYER_STATS_ERROR]', { errorMessage: error.message });
+                throw error;
+            }
+        },
+
+        /** Top customers by qualifying revenue within the window. */
+        async getTopCustomers(from, to, limit) {
+            const sql = `
+                SELECT
+                    o.user_id AS customer_id,
+                    u.full_name AS name,
+                    COUNT(*)::int AS orders,
+                    COALESCE(SUM(o.total), 0)::numeric AS revenue
+                FROM public.orders o
+                JOIN public.users u ON u.id = o.user_id
+                WHERE o.created_at >= $1 AND o.created_at < $2
+                  AND o.user_id IS NOT NULL
+                  AND ${QUALIFYING_ORDER_SQL}
+                GROUP BY o.user_id, u.full_name
+                ORDER BY revenue DESC, orders DESC, o.user_id ASC
+                LIMIT $3
+            `;
+            try {
+                const result = await query(sql, [from.toISOString(), to.toISOString(), limit]);
+                return result.rows.map((row) => ({
+                    customerId: Number(row.customer_id),
+                    name: row.name || `Customer #${row.customer_id}`,
+                    orders: toNumber(row.orders),
+                    revenue: toNumber(row.revenue),
+                }));
+            } catch (error) {
+                logger.error('[ANALYTICS_TOP_CUSTOMERS_ERROR]', { errorMessage: error.message });
+                throw error;
+            }
+        },
+
+        // ── Products ────────────────────────────────────────────────────────
+        // Product metrics use order_items joined to qualifying orders. Category
+        // comes from products.category only (never fragrance-specific fields),
+        // so it works for any future category taxonomy.
+
+        /** Best- or worst-selling products by quantity in qualifying orders. */
+        async getProductSales(from, to, { limit, order }) {
+            const direction = order === 'asc' ? 'ASC' : 'DESC';
+            const sql = `
+                SELECT
+                    oi.product_id AS product_id,
+                    oi.product_name AS name,
+                    SUM(oi.quantity)::int AS quantity,
+                    COALESCE(SUM(oi.line_total), 0)::numeric AS revenue
+                FROM public.order_items oi
+                JOIN public.orders o ON o.id = oi.order_id
+                WHERE o.created_at >= $1 AND o.created_at < $2
+                  AND ${QUALIFYING_ORDER_SQL}
+                GROUP BY oi.product_id, oi.product_name
+                ORDER BY quantity ${direction}, revenue DESC, oi.product_id ASC
+                LIMIT $3
+            `;
+            try {
+                const result = await query(sql, [from.toISOString(), to.toISOString(), limit]);
+                return result.rows.map((row) => ({
+                    productId: row.product_id === null ? null : Number(row.product_id),
+                    name: row.name || 'Unknown',
+                    quantity: toNumber(row.quantity),
+                    revenue: toNumber(row.revenue),
+                }));
+            } catch (error) {
+                logger.error('[ANALYTICS_PRODUCT_SALES_ERROR]', { errorMessage: error.message });
+                throw error;
+            }
+        },
+
+        /** Units and revenue by product category (Uncategorized when deleted). */
+        async getCategorySales(from, to) {
+            const sql = `
+                SELECT
+                    COALESCE(p.category, 'Uncategorized') AS category,
+                    SUM(oi.quantity)::int AS quantity,
+                    COALESCE(SUM(oi.line_total), 0)::numeric AS revenue
+                FROM public.order_items oi
+                JOIN public.orders o ON o.id = oi.order_id
+                LEFT JOIN public.products p ON p.id = oi.product_id
+                WHERE o.created_at >= $1 AND o.created_at < $2
+                  AND ${QUALIFYING_ORDER_SQL}
+                GROUP BY 1
+                ORDER BY quantity DESC, revenue DESC, category ASC
+            `;
+            try {
+                const result = await query(sql, [from.toISOString(), to.toISOString()]);
+                return result.rows.map((row) => ({
+                    category: row.category || 'Uncategorized',
+                    quantity: toNumber(row.quantity),
+                    revenue: toNumber(row.revenue),
+                }));
+            } catch (error) {
+                logger.error('[ANALYTICS_CATEGORY_SALES_ERROR]', { errorMessage: error.message });
+                throw error;
+            }
+        },
+
+        /** Current low-stock products (0 < stock_quantity <= threshold). */
+        async getLowStock(threshold) {
+            const sql = `
+                SELECT id, name, stock_quantity, in_stock
+                FROM public.products
+                WHERE stock_quantity > 0 AND stock_quantity <= $1
+                ORDER BY stock_quantity ASC, id ASC
+            `;
+            try {
+                const result = await query(sql, [threshold]);
+                return result.rows.map((row) => ({
+                    productId: Number(row.id),
+                    name: row.name,
+                    stockQuantity: toNumber(row.stock_quantity),
+                    inStock: row.in_stock === true,
+                }));
+            } catch (error) {
+                logger.error('[ANALYTICS_LOW_STOCK_ERROR]', { errorMessage: error.message });
+                throw error;
+            }
+        },
+
+        /** Current out-of-stock products (in_stock = false OR stock_quantity = 0). */
+        async getOutOfStock() {
+            const sql = `
+                SELECT id, name, stock_quantity, in_stock
+                FROM public.products
+                WHERE in_stock = false OR stock_quantity = 0
+                ORDER BY name ASC, id ASC
+            `;
+            try {
+                const result = await query(sql, []);
+                return result.rows.map((row) => ({
+                    productId: Number(row.id),
+                    name: row.name,
+                    stockQuantity: toNumber(row.stock_quantity),
+                    inStock: row.in_stock === true,
+                }));
+            } catch (error) {
+                logger.error('[ANALYTICS_OUT_OF_STOCK_ERROR]', { errorMessage: error.message });
+                throw error;
+            }
+        },
+
+        // ── Refunds ─────────────────────────────────────────────────────────
+
+        /** Refund total + count by refunded_at within the window. */
+        async getRefunds(from, to) {
+            const sql = `
+                SELECT
+                    COALESCE(SUM(amount), 0)::numeric AS total,
+                    COUNT(*)::int AS count
+                FROM public.return_refunds
+                WHERE refunded_at >= $1 AND refunded_at < $2
+            `;
+            try {
+                const result = await query(sql, [from.toISOString(), to.toISOString()]);
+                const row = result.rows[0] || {};
+                return { total: toNumber(row.total), count: toNumber(row.count) };
+            } catch (error) {
+                logger.error('[ANALYTICS_REFUNDS_ERROR]', { errorMessage: error.message });
+                throw error;
+            }
+        },
     };
 }
 

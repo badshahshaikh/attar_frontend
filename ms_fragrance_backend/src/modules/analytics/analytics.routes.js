@@ -14,6 +14,9 @@ function createAnalyticsRouter(controller) {
     router.get('/summary', authenticate, requireAdmin, asyncHandler(controller.summary));
     router.get('/revenue', authenticate, requireAdmin, asyncHandler(controller.revenue));
     router.get('/orders/status', authenticate, requireAdmin, asyncHandler(controller.orderStatus));
+    router.get('/customers', authenticate, requireAdmin, asyncHandler(controller.customers));
+    router.get('/products', authenticate, requireAdmin, asyncHandler(controller.products));
+    router.get('/refunds', authenticate, requireAdmin, asyncHandler(controller.refunds));
 
     return router;
 }

@@ -4,6 +4,9 @@ import { createAnalyticsRouter } from './analytics.routes.js';
 import GetSummaryUseCase from './application/use-cases/GetSummaryUseCase.js';
 import GetRevenueUseCase from './application/use-cases/GetRevenueUseCase.js';
 import GetOrderStatusUseCase from './application/use-cases/GetOrderStatusUseCase.js';
+import GetCustomersUseCase from './application/use-cases/GetCustomersUseCase.js';
+import GetProductsUseCase from './application/use-cases/GetProductsUseCase.js';
+import GetRefundsUseCase from './application/use-cases/GetRefundsUseCase.js';
 
 import databaseModule from '../../infrastructure/database/postgres-database.js';
 
@@ -21,11 +24,17 @@ function createAnalyticsContainer(dependencies = {}) {
     const getSummaryUseCase = new GetSummaryUseCase(analyticsRepository);
     const getRevenueUseCase = new GetRevenueUseCase(analyticsRepository);
     const getOrderStatusUseCase = new GetOrderStatusUseCase(analyticsRepository);
+    const getCustomersUseCase = new GetCustomersUseCase(analyticsRepository);
+    const getProductsUseCase = new GetProductsUseCase(analyticsRepository);
+    const getRefundsUseCase = new GetRefundsUseCase(analyticsRepository);
 
     const analyticsController = createAnalyticsController({
         getSummaryUseCase,
         getRevenueUseCase,
         getOrderStatusUseCase,
+        getCustomersUseCase,
+        getProductsUseCase,
+        getRefundsUseCase,
     });
 
     const analyticsRouter = createAnalyticsRouter(analyticsController);
@@ -36,6 +45,9 @@ function createAnalyticsContainer(dependencies = {}) {
         getSummaryUseCase,
         getRevenueUseCase,
         getOrderStatusUseCase,
+        getCustomersUseCase,
+        getProductsUseCase,
+        getRefundsUseCase,
     });
 }
 
