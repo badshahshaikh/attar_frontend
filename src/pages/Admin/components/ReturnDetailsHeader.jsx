@@ -5,7 +5,7 @@ export default function ReturnDetailsHeader({ selectedReturn, onClose }) {
     return (
         <div className="order-modal-header">
             <div>
-                <p className="admin-page-eyebrow">Return details</p>
+                <p className="admin-eyebrow">Return details</p>
                 <h2>{selectedReturn.returnNumber}</h2>
                 <p className="muted">Order #{selectedReturn.orderNumber}</p>
             </div>

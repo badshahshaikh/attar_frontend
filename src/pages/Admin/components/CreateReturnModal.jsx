@@ -48,7 +48,7 @@ export default function CreateReturnModal({
             >
                 <div className="order-modal-header">
                     <div>
-                        <p className="admin-page-eyebrow">New return</p>
+                        <p className="admin-eyebrow">New return</p>
                         <h2>Create return</h2>
                         <p className="muted">
                             {pickedOrder

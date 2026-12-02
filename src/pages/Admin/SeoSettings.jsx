@@ -1,4 +1,5 @@
 import React from 'react';
+import PageHeader from '../../components/admin/PageHeader';
 import { useSeoSettings } from '../../features/seo/hooks/useSeoSettings';
 import '../../styles/admin/shared/admin-shared.css';
 
@@ -22,17 +23,17 @@ export default function SeoSettings() {
 
     return (
         <section className="admin-page">
-            <div className="admin-page-heading">
-                <div>
-                    <p className="admin-eyebrow">Website</p>
-                    <h1>SEO Settings</h1>
-                    <p>Manage per-route metadata, Open Graph, Twitter cards, and structured data.</p>
-                </div>
-                <div style={{ display: 'flex', gap: '10px' }}>
-                    {!inForm && <button className="btn btn-primary" onClick={startCreate}>New SEO Setting</button>}
-                    {inForm && <button className="btn btn-outline" onClick={() => setShowJsonEditor(!showJsonEditor)}>{showJsonEditor ? 'Form Editor' : 'JSON Editor'}</button>}
-                </div>
-            </div>
+            <PageHeader
+                eyebrow="Website"
+                title="SEO Settings"
+                subtitle="Manage per-route metadata, Open Graph, Twitter cards, and structured data."
+                actions={(
+                    <>
+                        {!inForm && <button className="btn btn-primary" onClick={startCreate}>New SEO Setting</button>}
+                        {inForm && <button className="btn btn-outline" onClick={() => setShowJsonEditor(!showJsonEditor)}>{showJsonEditor ? 'Form Editor' : 'JSON Editor'}</button>}
+                    </>
+                )}
+            />
 
             {error && <div className="admin-alert">{error}</div>}
             {success && <div className="admin-alert" style={{ backgroundColor: '#d4edda', color: '#155724' }}>{success}</div>}

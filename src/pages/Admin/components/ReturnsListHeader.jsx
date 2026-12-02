@@ -1,21 +1,20 @@
 import React from 'react';
+import PageHeader from '../../../components/admin/PageHeader';
 
 // Page header for the Returns list: title, live count and the "New Return" CTA.
 export default function ReturnsListHeader({ totalReturns, pageMessage, onNewReturn }) {
     return (
         <>
-            <div className="admin-page-header">
-                <div>
-                    <p className="admin-page-eyebrow">Sales</p>
-                    <h2>Returns</h2>
-                    <p>{totalReturns} customer return{totalReturns === 1 ? '' : 's'}</p>
-                </div>
-                <div className="admin-page-actions">
+            <PageHeader
+                eyebrow="Sales"
+                title="Returns"
+                subtitle={`${totalReturns} customer return${totalReturns === 1 ? '' : 's'}`}
+                actions={(
                     <button type="button" className="btn btn-primary" onClick={onNewReturn}>
                         New Return
                     </button>
-                </div>
-            </div>
+                )}
+            />
 
             {pageMessage && <div className="admin-message">{pageMessage}</div>}
         </>

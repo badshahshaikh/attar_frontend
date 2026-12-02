@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import PageHeader from '../../components/admin/PageHeader';
 import { fetchCustomers } from '../../services/adminUserService';
 
 export default function Customers() {
@@ -47,13 +48,11 @@ export default function Customers() {
     const pagination = data.pagination || {};
     return (
         <section className="admin-page">
-            <div className="admin-page-heading">
-                <div>
-                    <p className="admin-eyebrow">Customers</p>
-                    <h1>Registered Users</h1>
-                    <p>{pagination.totalCustomers ?? data.customers.length} registered customers.</p>
-                </div>
-            </div>
+            <PageHeader
+                eyebrow="Customers"
+                title="Registered Users"
+                subtitle={`${pagination.totalCustomers ?? data.customers.length} registered customers.`}
+            />
             <div className="admin-toolbar">
                 <div className="admin-search">
                     <label htmlFor="customer-search">Search users</label>

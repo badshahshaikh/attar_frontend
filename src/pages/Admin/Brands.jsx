@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import PageHeader from '../../components/admin/PageHeader';
 import '../../styles/admin/pages/admin.css';
 
 export default function Brands() {
@@ -96,19 +97,19 @@ export default function Brands() {
 
     return (
         <section className="admin-page">
-            <div className="admin-page-heading">
-                <div>
-                    <p className="admin-eyebrow">Catalog</p>
-                    <h1>Brands</h1>
-                    <p>Manage product brands</p>
-                </div>
-                <div style={{ display: 'flex', gap: '10px' }}>
-                    <Link className="btn btn-outline" to="/admin">← Back</Link>
-                    <button className="btn btn-primary" onClick={() => setShowAddForm(!showAddForm)}>
-                        {showAddForm ? 'Cancel' : '+ Add Brand'}
-                    </button>
-                </div>
-            </div>
+            <PageHeader
+                eyebrow="Catalog"
+                title="Brands"
+                subtitle="Manage product brands"
+                actions={(
+                    <>
+                        <Link className="btn btn-outline" to="/admin">← Back</Link>
+                        <button className="btn btn-primary" onClick={() => setShowAddForm(!showAddForm)}>
+                            {showAddForm ? 'Cancel' : '+ Add Brand'}
+                        </button>
+                    </>
+                )}
+            />
 
             {error && <div className="admin-alert">{error}</div>}
 

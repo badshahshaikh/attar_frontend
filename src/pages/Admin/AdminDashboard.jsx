@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import PageHeader from '../../components/admin/PageHeader';
 import { fetchProducts } from '../../services/productService';
 
 export default function AdminDashboard() {
@@ -23,17 +24,16 @@ export default function AdminDashboard() {
 
     return (
         <section className="admin-page">
-            <div className="admin-page-heading">
-                <div>
-                    <p className="admin-eyebrow">Overview</p>
-                    <h1>Dashboard</h1>
-                    <p>Manage the catalog that powers your storefront.</p>
-                </div>
-
-                <Link className="btn btn-primary" to="/admin/products">
-                    Manage products
-                </Link>
-            </div>
+            <PageHeader
+                eyebrow="Overview"
+                title="Dashboard"
+                subtitle="Manage the catalog that powers your storefront."
+                actions={(
+                    <Link className="btn btn-primary" to="/admin/products">
+                        Manage products
+                    </Link>
+                )}
+            />
 
             <div className="admin-summary">
                 <div>

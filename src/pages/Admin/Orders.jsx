@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { FileText, MessageCircle } from 'lucide-react';
+import PageHeader from '../../components/admin/PageHeader';
 import { fetchOrders, fetchOrderDetails, updateOrderStatus, downloadInvoice } from '../../services/adminOrderService';
 import {
     normalizeWhatsAppPhone,
@@ -298,13 +299,11 @@ export default function Orders() {
 
         return (
             <section className="admin-page">
-                <div className="admin-page-heading">
-                    <div>
-                        <p className="admin-eyebrow">Sales</p>
-                        <h1>Orders</h1>
-                        <p>{pagination.totalOrders ?? data.orders.length} customer orders.</p>
-                    </div>
-                </div>
+                <PageHeader
+                    eyebrow="Sales"
+                    title="Orders"
+                    subtitle={`${pagination.totalOrders ?? data.orders.length} customer orders.`}
+                />
                 <div className="admin-toolbar">
                     <div className="admin-search">
                         <label htmlFor="order-search">Search orders</label>

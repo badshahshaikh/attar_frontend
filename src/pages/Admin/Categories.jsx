@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import PageHeader from '../../components/admin/PageHeader';
 import { fetchJson } from '../../utils/api';
 import '../../styles/admin/shared/admin-shared.css';
 
@@ -112,27 +113,25 @@ export default function Categories() {
     return (
 
         <section className="admin-page categories-page">
-            <div className="admin-page-heading">
-                <div>
-                    <p className="admin-eyebrow">Catalog</p>
-                    <h1>Categories</h1>
-                    <p>Manage product categories</p>
-                </div>
+            <PageHeader
+                eyebrow="Catalog"
+                title="Categories"
+                subtitle="Manage product categories"
+                actions={(
+                    <>
+                        <Link className="btn btn-outline" to="/admin">
+                            ← Back
+                        </Link>
 
-                {/* Header action buttons */}
-                <div className="categories-header-actions">
-                    <Link className="btn btn-outline" to="/admin">
-                        ← Back
-                    </Link>
-
-                    <button
-                        className="btn btn-primary"
-                        onClick={() => setShowAddForm(!showAddForm)}
-                    >
-                        {showAddForm ? 'Cancel' : '+ Add Category'}
-                    </button>
-                </div>
-            </div>
+                        <button
+                            className="btn btn-primary"
+                            onClick={() => setShowAddForm(!showAddForm)}
+                        >
+                            {showAddForm ? 'Cancel' : '+ Add Category'}
+                        </button>
+                    </>
+                )}
+            />
 
             {error && <div className="admin-alert">{error}</div>}
 

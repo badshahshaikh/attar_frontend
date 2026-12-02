@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ProductTable from '../../components/admin/ProductTable';
+import PageHeader from '../../components/admin/PageHeader';
 import { deleteProduct, deleteProducts, fetchProducts } from '../../services/productService';
 
 export default function Products() {
@@ -117,22 +118,22 @@ export default function Products() {
     const pagination = data.pagination || {};
     return (
         <section className="admin-page">
-            <div className="admin-page-heading">
-                <div>
-                    <p className="admin-eyebrow">Catalog</p>
-                    <h1>Products</h1>
-                    <p>{pagination.totalProducts ?? data.products.length} products in your catalog.</p>
-                </div>
-                <div className="admin-page-actions">
-                    <Link className="btn btn-outline" to="/admin/products/bulk">
-                        Bulk Manage
-                    </Link>
+            <PageHeader
+                eyebrow="Catalog"
+                title="Products"
+                subtitle={`${pagination.totalProducts ?? data.products.length} products in your catalog.`}
+                actions={(
+                    <>
+                        <Link className="btn btn-outline" to="/admin/products/bulk">
+                            Bulk Manage
+                        </Link>
 
-                    <Link className="btn btn-primary" to="/admin/products/new">
-                        Create product
-                    </Link>
-                </div>
-            </div>
+                        <Link className="btn btn-primary" to="/admin/products/new">
+                            Create product
+                        </Link>
+                    </>
+                )}
+            />
             <div className="admin-toolbar">
                 <div className="admin-search">
                     <label htmlFor="product-search">Search products</label>
