@@ -45,7 +45,7 @@ export default function ReturnDetailsActions({
                             <button
                                 key={next}
                                 type="button"
-                                className={next === 'rejected' ? 'btn' : 'btn btn-secondary'}
+                                className={next === 'rejected' ? 'btn' : 'btn btn-outline'}
                                 disabled={Boolean(actionBusy)}
                                 onClick={() => onStatusAction(next)}
                             >

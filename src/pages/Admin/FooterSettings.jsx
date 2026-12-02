@@ -54,7 +54,6 @@ export default function FooterSettings() {
                     <div className="admin-field admin-field-wide">
                         <span>JSON Configuration</span>
                         <textarea
-                            className="admin-textarea"
                             value={jsonText}
                             onChange={(e) => setJsonText(e.target.value)}
                             rows={20}
@@ -86,7 +85,6 @@ export default function FooterSettings() {
                         <div className="admin-field admin-field-wide">
                             <span>Brand Description</span>
                             <textarea
-                                className="admin-textarea"
                                 value={settings.brand.description}
                                 onChange={(e) => handleInputChange('brand', 'description', e.target.value)}
                                 rows={3}
@@ -137,7 +135,6 @@ export default function FooterSettings() {
                         <div className="admin-field admin-field-wide">
                             <span>Address</span>
                             <textarea
-                                className="admin-textarea"
                                 value={settings.contact.address}
                                 onChange={(e) => handleInputChange('contact', 'address', e.target.value)}
                                 rows={2}
@@ -257,7 +254,6 @@ export default function FooterSettings() {
                         <div className="admin-field admin-field-wide">
                             <span>Newsletter Description</span>
                             <textarea
-                                className="admin-textarea"
                                 value={settings.newsletter.description}
                                 onChange={(e) => handleInputChange('newsletter', 'description', e.target.value)}
                                 rows={2}

@@ -44,10 +44,6 @@ export default function Categories() {
                     name: newCategoryName.trim(),
                 }),
             });
-            if (!response.ok) {
-                const error = await response.json();
-                throw new Error(error.error || 'Failed to create category');
-            }
             setNewCategoryName('');
             setShowAddForm(false);
             loadCategories();
@@ -76,10 +72,6 @@ export default function Categories() {
                     }),
                 }
             );
-            if (!response.ok) {
-                const error = await response.json();
-                throw new Error(error.error || 'Failed to update category');
-            }
             setEditingCategory(null);
             loadCategories();
         } catch (err) {
@@ -98,10 +90,6 @@ export default function Categories() {
             await fetchJson(`/api/catalog/categories/${id}`, {
                 method: 'DELETE',
             });
-            if (!response.ok) {
-                const error = await response.json();
-                throw new Error(error.error || 'Failed to delete category');
-            }
             loadCategories();
         } catch (err) {
             setError(err.message);
@@ -165,7 +153,7 @@ export default function Categories() {
             )}
 
             {/* Updated Categories Table */}
-            <div className="admin-table-container">
+            <div className="admin-table-wrap">
                 {categories.length === 0 ? (
                     <div className="admin-state">No categories found</div>
                 ) : (

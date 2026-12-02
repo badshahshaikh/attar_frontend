@@ -131,6 +131,58 @@
   background: var(--color-white);
 }
 
+/* ── modal overlay ──────────────────────────────────────────── */
+.bulk-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: color-mix(in srgb, var(--color-text-primary) 48%, transparent);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.bulk-modal {
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  padding: 22px;
+  max-width: 520px;
+  width: 100%;
+}
+.bulk-modal h2 { margin: 0 0 12px; font-size: 1.05rem; }
+.bulk-modal-list { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 8px; }
+.bulk-modal-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  font-size: .85rem;
+}
+.bulk-modal-list li strong { font-size: 1.05rem; }
+.bulk-modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ── import modal ───────────────────────────────────────────── */
+.import-textarea {
+  width: 100%;
+  height: 120px;
+  padding: 8px;
+  font: .78rem monospace;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-primary);
+  color: var(--color-text-primary);
+  resize: vertical;
+  box-sizing: border-box;
+  border-radius: var(--radius-sm);
+  margin-top: 8px;
+}
+.import-preview-wrap { max-height: 160px; overflow-y: auto; margin-top: 8px; }
+.import-preview-table { width: 100%; font-size: .76rem; border-collapse: collapse; }
+.import-preview-table th,
+.import-preview-table td { padding: 5px 8px; border: 1px solid var(--color-border); text-align: left; }
+.import-preview-table th { background: var(--color-bg-secondary); }
+
 /* ── button alignment ───────────────────────────────────────── */
 .bulk-table .btn { white-space: nowrap; }
 .bulk-table .btn-small { font-size: .72rem; padding: 2px 6px; }

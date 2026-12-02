@@ -66,7 +66,7 @@ export default function SeoSettings() {
                 <div className="admin-form">
                     <div className="admin-field admin-field-wide">
                         <span>JSON Configuration</span>
-                        <textarea className="admin-textarea" value={jsonText} onChange={(e) => setJsonText(e.target.value)} rows={20} style={{ fontFamily: 'monospace', fontSize: '14px' }} />
+                        <textarea value={jsonText} onChange={(e) => setJsonText(e.target.value)} rows={20} style={{ fontFamily: 'monospace', fontSize: '14px' }} />
                         {jsonError && <div className="admin-alert">{jsonError}</div>}
                     </div>
                     <div className="admin-form-actions">
@@ -91,7 +91,7 @@ export default function SeoSettings() {
                         <div className="admin-field admin-field-wide"><span>SEO Title</span>
                             <input type="text" value={form.seo_title || ''} onChange={(e) => handleFieldChange('seo_title', e.target.value)} placeholder="Page title" /></div>
                         <div className="admin-field admin-field-wide"><span>Meta Description</span>
-                            <textarea className="admin-textarea" rows={3} value={form.meta_description || ''} onChange={(e) => handleFieldChange('meta_description', e.target.value)} /></div>
+                            <textarea rows={3} value={form.meta_description || ''} onChange={(e) => handleFieldChange('meta_description', e.target.value)} /></div>
                         <div className="admin-field admin-field-wide"><span>Canonical URL</span>
                             <input type="text" value={form.canonical_url || ''} onChange={(e) => handleFieldChange('canonical_url', e.target.value)} placeholder="https://..." /></div>
                         <div className="admin-field"><span>Robots</span>
@@ -102,7 +102,7 @@ export default function SeoSettings() {
                         <div className="admin-field admin-field-wide"><span>OG Title</span>
                             <input type="text" value={form.og_title || ''} onChange={(e) => handleFieldChange('og_title', e.target.value)} /></div>
                         <div className="admin-field admin-field-wide"><span>OG Description</span>
-                            <textarea className="admin-textarea" rows={2} value={form.og_description || ''} onChange={(e) => handleFieldChange('og_description', e.target.value)} /></div>
+                            <textarea rows={2} value={form.og_description || ''} onChange={(e) => handleFieldChange('og_description', e.target.value)} /></div>
                         <div className="admin-field admin-field-wide"><span>OG Image URL</span>
                             <input type="text" value={form.og_image || ''} onChange={(e) => handleFieldChange('og_image', e.target.value)} placeholder="https://..." /></div>
                     </div>
@@ -113,7 +113,7 @@ export default function SeoSettings() {
                         <div className="admin-field admin-field-wide"><span>Twitter Title</span>
                             <input type="text" value={form.twitter_title || ''} onChange={(e) => handleFieldChange('twitter_title', e.target.value)} /></div>
                         <div className="admin-field admin-field-wide"><span>Twitter Description</span>
-                            <textarea className="admin-textarea" rows={2} value={form.twitter_description || ''} onChange={(e) => handleFieldChange('twitter_description', e.target.value)} /></div>
+                            <textarea rows={2} value={form.twitter_description || ''} onChange={(e) => handleFieldChange('twitter_description', e.target.value)} /></div>
                         <div className="admin-field admin-field-wide"><span>Twitter Image URL</span>
                             <input type="text" value={form.twitter_image || ''} onChange={(e) => handleFieldChange('twitter_image', e.target.value)} placeholder="https://..." /></div>
                     </div>
@@ -121,7 +121,7 @@ export default function SeoSettings() {
                         <h3>Structured Data (JSON)</h3>
                         <div className="admin-field admin-field-wide">
                             <span>JSON-LD Object</span>
-                            <textarea className="admin-textarea" rows={8} style={{ fontFamily: 'monospace', fontSize: '13px' }}
+                            <textarea rows={8} style={{ fontFamily: 'monospace', fontSize: '13px' }}
                                 value={typeof form.structured_data === 'string' ? form.structured_data : JSON.stringify(form.structured_data || {}, null, 2)}
                                 onChange={(e) => {
                                     const v = e.target.value;

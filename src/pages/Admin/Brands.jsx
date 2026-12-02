@@ -132,7 +132,7 @@ export default function Brands() {
                 </form>
             )}
 
-            <div className="admin-table-container">
+            <div className="admin-table-wrap">
                 {brands.length === 0 ? (
                     <div className="admin-state">
                         No brands found

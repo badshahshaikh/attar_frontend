@@ -50,7 +50,7 @@ export default function CreateReturnSearch({
                             </div>
                             <button
                                 type="button"
-                                className="btn btn-secondary"
+                                className="btn btn-outline"
                                 disabled={eligibilityLoading}
                                 onClick={() => onPickOrder(order)}
                             >

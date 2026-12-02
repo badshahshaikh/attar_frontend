@@ -32,7 +32,7 @@ export default function ReturnsTableRow({ row, onView }) {
             <td>
                 <button
                     type="button"
-                    className="btn btn-secondary"
+                    className="btn btn-outline"
                     onClick={() => onView(row)}
                 >
                     View
