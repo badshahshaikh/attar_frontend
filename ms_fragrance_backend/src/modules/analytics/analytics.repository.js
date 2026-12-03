@@ -34,6 +34,21 @@ import { logger } from '../../shared/logging/logger.js';
  * the refund was recorded (refunded_at), which may differ from the sale period.
  * The revenue series endpoint uses the same QUALIFYING_ORDER_SQL, so its daily
  * points sum to the summary's grossRevenue for the same window.
+ *
+ * ── Order-status definitions (summary) ─────────────────────────────────────
+ * All counts are over the window (created_at in [from, to)):
+ *   totalOrders           — every order in the window.
+ *   pendingOrders         — PAID orders awaiting fulfilment:
+ *                           payment_status = 'paid'
+ *                           AND status IN ('placed','confirmed','packed').
+ *   awaitingPaymentOrders — unpaid, non-cancelled orders (money still due):
+ *                           payment_status = 'unpaid' AND status <> 'cancelled'.
+ *   awaitingPaymentAmount — SUM(total) of the awaitingPayment orders.
+ *   shippedOrders         — status = 'shipped' (any payment state).
+ *   completedOrders       — status = 'delivered' (any payment state).
+ *   cancelledOrders       — status = 'cancelled' (any payment state).
+ * pendingOrders and awaitingPaymentOrders are mutually exclusive by
+ * payment_status; cancelled orders are never awaiting payment.
  */
 
 // The one and only definition of a qualifying order. Keep this as a bare
@@ -52,12 +67,38 @@ function createAnalyticsRepository({ query }) {
          * Order-status counts from ALL orders in the window (operational view).
          * Not restricted to paid orders: cancelled and unpaid-pending orders are
          * counted here even though they never contribute to revenue.
+         *
+         * Definitions (window = created_at in [from, to)):
+         *   totalOrders          — every order in the window.
+         *   pendingOrders        — PAID orders awaiting fulfilment:
+         *                          payment_status = 'paid'
+         *                          AND status IN ('placed','confirmed','packed').
+         *   awaitingPaymentOrders— unpaid, non-cancelled orders (money still due):
+         *                          payment_status = 'unpaid' AND status <> 'cancelled'.
+         *   awaitingPaymentAmount— SUM(total) of those awaitingPayment orders.
+         *   shippedOrders        — status = 'shipped' (any payment state).
+         *   completedOrders      — status = 'delivered' (any payment state).
+         *   cancelledOrders      — status = 'cancelled' (any payment state).
+         *
+         * pendingOrders and awaitingPaymentOrders are mutually exclusive by
+         * payment_status. shipped/completed/cancelled may overlap with
+         * awaitingPayment only where the data allows it (an unpaid order that
+         * was shipped/completed); cancelled orders are never awaiting payment.
          */
         async getOrderCounts(from, to) {
             const sql = `
                 SELECT
                     COUNT(*)::int AS total_orders,
-                    COUNT(*) FILTER (WHERE status IN ('placed','confirmed','packed'))::int AS pending_orders,
+                    COUNT(*) FILTER (
+                        WHERE payment_status = 'paid'
+                          AND status IN ('placed','confirmed','packed')
+                    )::int AS pending_orders,
+                    COUNT(*) FILTER (
+                        WHERE payment_status = 'unpaid' AND status <> 'cancelled'
+                    )::int AS awaiting_payment_orders,
+                    COALESCE(SUM(total) FILTER (
+                        WHERE payment_status = 'unpaid' AND status <> 'cancelled'
+                    ), 0)::numeric AS awaiting_payment_amount,
                     COUNT(*) FILTER (WHERE status = 'shipped')::int AS shipped_orders,
                     COUNT(*) FILTER (WHERE status = 'delivered')::int AS completed_orders,
                     COUNT(*) FILTER (WHERE status = 'cancelled')::int AS cancelled_orders
@@ -70,6 +111,8 @@ function createAnalyticsRepository({ query }) {
                 return {
                     totalOrders: toNumber(row.total_orders),
                     pendingOrders: toNumber(row.pending_orders),
+                    awaitingPaymentOrders: toNumber(row.awaiting_payment_orders),
+                    awaitingPaymentAmount: toNumber(row.awaiting_payment_amount),
                     shippedOrders: toNumber(row.shipped_orders),
                     completedOrders: toNumber(row.completed_orders),
                     cancelledOrders: toNumber(row.cancelled_orders),

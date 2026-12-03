@@ -59,6 +59,21 @@ test('product sales direction is whitelisted (asc/desc only)', async () => {
     assert.ok(/ORDER BY quantity DESC/.test(queries[1].sql), 'desc direction');
 });
 
+test('order counts: pending is paid-only and awaiting payment is unpaid non-cancelled', async () => {
+    const { repository, queries } = build();
+    await repository.getOrderCounts(FROM, TO);
+    const { sql } = queries[0];
+    assert.ok(
+        /payment_status = 'paid'\s+AND status IN \('placed','confirmed','packed'\)/.test(sql),
+        'pendingOrders requires paid + placed/confirmed/packed'
+    );
+    assert.ok(
+        /payment_status = 'unpaid' AND status <> 'cancelled'/.test(sql),
+        'awaitingPayment requires unpaid + not cancelled'
+    );
+    assert.ok(/SUM\(total\) FILTER/.test(sql), 'awaitingPaymentAmount sums total');
+});
+
 test('refunds aggregate by refunded_at in the window', async () => {
     const { repository, queries } = build();
     await repository.getRefunds(FROM, TO);

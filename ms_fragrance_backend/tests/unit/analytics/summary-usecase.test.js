@@ -15,6 +15,8 @@ function repo(overrides = {}) {
         getOrderCounts: async () => ({
             totalOrders: 45,
             pendingOrders: 5,
+            awaitingPaymentOrders: 2,
+            awaitingPaymentAmount: 1500,
             shippedOrders: 4,
             completedOrders: 28,
             cancelledOrders: 3,
@@ -34,6 +36,8 @@ test('summary computes net revenue, AOV and catalog totals', async () => {
     // Order counts (ALL orders)
     assert.equal(result.current.totalOrders, 45);
     assert.equal(result.current.pendingOrders, 5);
+    assert.equal(result.current.awaitingPaymentOrders, 2);
+    assert.equal(result.current.awaitingPaymentAmount, 1500);
     assert.equal(result.current.shippedOrders, 4);
     assert.equal(result.current.completedOrders, 28);
     assert.equal(result.current.cancelledOrders, 3);
@@ -51,14 +55,16 @@ test('summary computes net revenue, AOV and catalog totals', async () => {
     assert.equal(result.change, undefined, 'no change block when compare=false');
 });
 
-test('cancelled and unpaid-pending orders count in status totals but not revenue/items/AOV', async () => {
-    // 45 total orders: 3 cancelled + 5 unpaid-pending + 37 qualifying paid.
-    // Only the 37 qualifying orders contribute revenue/items/AOV.
+test('unpaid placed orders appear in awaitingPayment but NOT in pendingOrders, revenue or items sold', async () => {
+    // 45 total: 3 cancelled + 5 unpaid-pending + 37 qualifying paid.
+    // pendingOrders counts only PAID awaiting-fulfilment orders (0 here).
     const useCase = new GetSummaryUseCase(
         repo({
             getOrderCounts: async () => ({
                 totalOrders: 45,
-                pendingOrders: 5,
+                pendingOrders: 0,
+                awaitingPaymentOrders: 5,
+                awaitingPaymentAmount: 4200,
                 shippedOrders: 4,
                 completedOrders: 28,
                 cancelledOrders: 3,
@@ -70,21 +76,29 @@ test('cancelled and unpaid-pending orders count in status totals but not revenue
 
     const result = await useCase.execute({ ...WINDOW, compare: false });
 
-    // Status counts include the cancelled + unpaid orders.
-    assert.equal(result.current.totalOrders, 45);
-    assert.equal(result.current.cancelledOrders, 3);
-    assert.equal(result.current.pendingOrders, 5);
-    // Revenue side excludes them.
-    assert.equal(result.current.qualifyingOrders, 37, 'cancelled + unpaid are not qualifying');
+    // Unpaid orders are counted as awaiting payment, not as pending.
+    assert.equal(result.current.awaitingPaymentOrders, 5);
+    assert.equal(result.current.awaitingPaymentAmount, 4200);
+    assert.equal(result.current.pendingOrders, 0, 'unpaid orders are not pending fulfilment');
+    // They never contribute revenue, items or AOV.
+    assert.equal(result.current.qualifyingOrders, 37);
     assert.equal(result.current.grossRevenue, 74000);
-    assert.equal(result.current.itemsSold, 60, 'items sold excludes cancelled/unpaid orders');
-    assert.equal(result.current.averageOrderValue, 2000, 'AOV uses qualifying orders only');
+    assert.equal(result.current.itemsSold, 60);
+    assert.equal(result.current.averageOrderValue, 2000);
+    // Cancelled still counted in status totals.
+    assert.equal(result.current.cancelledOrders, 3);
+    assert.equal(result.current.totalOrders, 45);
 });
 
-test('summary with compare adds previous window and % change', async () => {
+test('summary with compare adds previous window and % change (incl. awaiting payment)', async () => {
     const useCase = new GetSummaryUseCase(
         repo({
-            getOrderCounts: async () => ({ totalOrders: 45, pendingOrders: 2, shippedOrders: 1, completedOrders: 20, cancelledOrders: 1 }),
+            getOrderCounts: async (from) => {
+                const isPrev = from.toISOString() === WINDOW.previousFrom.toISOString();
+                return isPrev
+                    ? { totalOrders: 40, pendingOrders: 1, awaitingPaymentOrders: 1, awaitingPaymentAmount: 500, shippedOrders: 1, completedOrders: 20, cancelledOrders: 1 }
+                    : { totalOrders: 45, pendingOrders: 2, awaitingPaymentOrders: 2, awaitingPaymentAmount: 1500, shippedOrders: 1, completedOrders: 20, cancelledOrders: 1 };
+            },
             getRevenueMetrics: async (from) => {
                 const isPrev = from.toISOString() === WINDOW.previousFrom.toISOString();
                 return isPrev
@@ -101,6 +115,8 @@ test('summary with compare adds previous window and % change', async () => {
     assert.equal(result.previous.netRevenue, 80000);
     assert.equal(result.change.netRevenue, 25, '(100000-80000)/80000 = 25%');
     assert.equal(result.change.revenue, 25, 'revenue change mirrors netRevenue change');
+    assert.equal(result.change.awaitingPaymentOrders, 100, '(2-1)/1 = 100%');
+    assert.equal(result.change.awaitingPaymentAmount, 200, '(1500-500)/500 = 200%');
     assert.equal(result.change.customers, null, 'point-in-time catalog change is null');
     assert.equal(result.change.products, null);
 });
@@ -108,7 +124,7 @@ test('summary with compare adds previous window and % change', async () => {
 test('summary change is null when previous value is zero', async () => {
     const useCase = new GetSummaryUseCase(
         repo({
-            getOrderCounts: async () => ({ totalOrders: 2, pendingOrders: 0, shippedOrders: 0, completedOrders: 2, cancelledOrders: 0 }),
+            getOrderCounts: async () => ({ totalOrders: 2, pendingOrders: 0, awaitingPaymentOrders: 0, awaitingPaymentAmount: 0, shippedOrders: 0, completedOrders: 2, cancelledOrders: 0 }),
             getRevenueMetrics: async (from) => {
                 const isPrev = from.toISOString() === WINDOW.previousFrom.toISOString();
                 return isPrev
@@ -128,7 +144,7 @@ test('summary change is null when previous value is zero', async () => {
 test('summary AOV is zero when there are no qualifying orders', async () => {
     const useCase = new GetSummaryUseCase(
         repo({
-            getOrderCounts: async () => ({ totalOrders: 3, pendingOrders: 3, shippedOrders: 0, completedOrders: 0, cancelledOrders: 0 }),
+            getOrderCounts: async () => ({ totalOrders: 3, pendingOrders: 0, awaitingPaymentOrders: 3, awaitingPaymentAmount: 3000, shippedOrders: 0, completedOrders: 0, cancelledOrders: 0 }),
             getRevenueMetrics: async () => ({ grossRevenue: 0, qualifyingOrders: 0, itemsSold: 0 }),
             getRefundsTotal: async () => 0,
         })
@@ -137,5 +153,34 @@ test('summary AOV is zero when there are no qualifying orders', async () => {
     const result = await useCase.execute({ ...WINDOW, compare: false });
     assert.equal(result.current.averageOrderValue, 0);
     assert.equal(result.current.totalOrders, 3, 'unpaid orders still counted as orders');
+    assert.equal(result.current.awaitingPaymentOrders, 3);
     assert.equal(result.current.qualifyingOrders, 0);
+});
+
+test('real numbers: 21 orders, 6 delivered+paid, 15 placed+unpaid', async () => {
+    const useCase = new GetSummaryUseCase(
+        repo({
+            getOrderCounts: async () => ({
+                totalOrders: 21,
+                pendingOrders: 0,
+                awaitingPaymentOrders: 15,
+                awaitingPaymentAmount: 15167,
+                shippedOrders: 0,
+                completedOrders: 6,
+                cancelledOrders: 0,
+            }),
+            getRevenueMetrics: async () => ({ grossRevenue: 4814, qualifyingOrders: 6, itemsSold: 6 }),
+            getRefundsTotal: async () => 0,
+        })
+    );
+
+    const result = await useCase.execute({ ...WINDOW, compare: false });
+
+    assert.equal(result.current.totalOrders, 21);
+    assert.equal(result.current.pendingOrders, 0);
+    assert.equal(result.current.awaitingPaymentOrders, 15);
+    assert.equal(result.current.awaitingPaymentAmount, 15167);
+    assert.equal(result.current.grossRevenue, 4814);
+    assert.equal(result.current.completedOrders, 6);
+    assert.equal(result.current.averageOrderValue, 802.33, '4814 / 6 = 802.33');
 });

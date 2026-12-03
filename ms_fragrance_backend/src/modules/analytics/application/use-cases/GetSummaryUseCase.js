@@ -6,8 +6,10 @@ import { logger } from '../../../../shared/logging/logger.js';
  * percentage change between them.
  *
  * Two independent parts share the same IST date window:
- *   a) Order counts from ALL orders (total, pending, shipped, completed,
- *      cancelled) — operational, includes cancelled and unpaid orders.
+ *   a) Order counts from ALL orders (total, pending, awaiting-payment,
+ *      shipped, completed, cancelled) — operational, includes cancelled and
+ *      unpaid orders. pendingOrders = PAID orders awaiting fulfilment;
+ *      awaitingPaymentOrders/Amount = unpaid, non-cancelled orders.
  *   b) Revenue metrics from QUALIFYING orders only (see QUALIFYING_ORDER_SQL):
  *      grossRevenue, qualifyingOrders, itemsSold.
  *
@@ -47,6 +49,8 @@ class GetSummaryUseCase {
             // Order counts (ALL orders)
             totalOrders: counts.totalOrders,
             pendingOrders: counts.pendingOrders,
+            awaitingPaymentOrders: counts.awaitingPaymentOrders,
+            awaitingPaymentAmount: round2(counts.awaitingPaymentAmount),
             shippedOrders: counts.shippedOrders,
             completedOrders: counts.completedOrders,
             cancelledOrders: counts.cancelledOrders,
