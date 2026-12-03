@@ -56,10 +56,11 @@ export const INSPECTION_STATUSES = ['pickup_pending', 'received', 'refund_pendin
 
 export const statusLabel = (status) => RETURN_STATUS_LABELS[status] || status;
 
-// Refunded → green, rejected → red, everything else neutral (Orders convention).
+// Status badges use admin status tokens; pending states warn, rejection/danger stays red.
 export const statusBadgeClass = (status) => {
     if (status === 'refunded') return 'status status-good';
     if (status === 'rejected') return 'status';
+    if (status === 'refund_pending') return 'status status-warning';
     return 'status status-neutral';
 };
 

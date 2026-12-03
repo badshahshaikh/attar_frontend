@@ -1,10 +1,15 @@
 /* Orders admin page — reuses admin.css table/toolbar/pagination/badge styles.
    Only order-specific additions live here. */
 
-/* Neutral badge for in-progress order states (paid → green, cancelled → red) */
+/* In-progress badge states use the admin status tokens. */
 .status-neutral {
-    background: var(--color-bg-secondary);
-    color: var(--color-text-secondary);
+    background: var(--admin-info-bg);
+    color: var(--admin-info-text);
+}
+
+.status-warning {
+    background: var(--admin-warning-bg);
+    color: var(--admin-warning-text);
 }
 
 /* Customer cell: name with email underneath */

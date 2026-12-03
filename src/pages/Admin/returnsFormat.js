@@ -1,7 +1,7 @@
 // Pure formatting helpers for the Returns admin page, extracted from Returns.jsx.
 
-export const formatMoney = (value) =>
-    `₹${Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const inrNumber = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
+export const formatMoney = (value) => `₹${inrNumber.format(Number(value || 0))}`;
 
 export const formatDate = (iso) => {
     if (!iso) return '-';

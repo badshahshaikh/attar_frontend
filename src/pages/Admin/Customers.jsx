@@ -1,6 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import PageHeader from '../../components/admin/PageHeader';
+import DataTable from '../../components/admin/DataTable/DataTable';
 import { fetchCustomers } from '../../services/adminUserService';
+
+const formatDate = (value) => (
+    value
+        ? new Date(value).toLocaleDateString('en-IN', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric'
+        })
+        : '-'
+);
 
 export default function Customers() {
     const [data, setData] = useState({ customers: [], pagination: {} });
@@ -33,19 +44,27 @@ export default function Customers() {
             setLoading(false);
         }
     };
+
     useEffect(() => { load(); }, [page, search]);
 
-    const formatDate = (value) => (
-        value
-            ? new Date(value).toLocaleDateString('en-IN', {
-                year: 'numeric',
-                month: 'short',
-                day: 'numeric'
-            })
-            : '-'
-    );
-
     const pagination = data.pagination || {};
+
+    const columns = [
+        { key: 'fullName', header: 'Name', render: (customer) => customer.fullName || '-' },
+        { key: 'email', header: 'Email', render: (customer) => customer.email || '-' },
+        { key: 'phone', header: 'Phone', render: (customer) => customer.phone || '-' },
+        { key: 'registeredAt', header: 'Registered Date', render: (customer) => formatDate(customer.registeredAt) },
+        {
+            key: 'status',
+            header: 'Status',
+            render: (customer) => (
+                <span className={customer.status === 'active' ? 'status status-good' : 'status'}>
+                    {customer.status === 'active' ? 'Active' : 'New'}
+                </span>
+            )
+        }
+    ];
+
     return (
         <section className="admin-page">
             <PageHeader
@@ -53,65 +72,55 @@ export default function Customers() {
                 title="Registered Users"
                 subtitle={`${pagination.totalCustomers ?? data.customers.length} registered customers.`}
             />
-            <div className="admin-toolbar">
-                <div className="admin-search">
-                    <label htmlFor="customer-search">Search users</label>
-                    <input
-                        id="customer-search"
-                        type="search"
-                        value={search}
-                        onChange={event => {
-                            setPage(1);
-                            setSearch(event.target.value);
-                        }}
-                        placeholder="Search by name, email or phone..."
-                    />
-                </div>
-            </div>
+
             {error && <div className="admin-alert">{error}</div>}
 
-            {loading ? (
-                <div className="admin-state">Loading customers...</div>
-            ) : data.customers.length ? (
-                <div className="admin-table-wrap">
-                    <table className="admin-table">
-                        <thead>
-                            <tr>
-                                <th>Name</th>
-                                <th>Email</th>
-                                <th>Phone</th>
-                                <th>Registered Date</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {data.customers.map(customer => (
-                                <tr key={customer.id}>
-                                    <td>{customer.fullName || '-'}</td>
-                                    <td>{customer.email || '-'}</td>
-                                    <td>{customer.phone || '-'}</td>
-                                    <td>{formatDate(customer.registeredAt)}</td>
-                                    <td>
-                                        <span className={customer.status === 'active' ? 'status status-good' : 'status'}>
-                                            {customer.status === 'active' ? 'Active' : 'New'}
-                                        </span>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            ) : (
-                <div className="admin-state">
-                    <h2>No customers found</h2>
-                    <p>Try another search.</p>
-                </div>
-            )}
-            <div className="admin-pagination">
-                <button className="btn btn-outline btn-small" disabled={!pagination.hasPreviousPage || loading} onClick={() => setPage(value => value - 1)}>Previous</button>
-                <span>Page {pagination.page || page} of {pagination.totalPages || 1}</span>
-                <button className="btn btn-outline btn-small" disabled={!pagination.hasNextPage || loading} onClick={() => setPage(value => value + 1)}>Next</button>
-            </div>
+            <DataTable
+                ariaLabel="Registered customers"
+                columns={columns}
+                rows={data.customers}
+                rowKey="id"
+                loading={loading}
+                error=""
+                emptyTitle="No customers found"
+                emptyMessage="Try another search."
+                toolbar={(
+                    <div className="admin-toolbar">
+                        <div className="admin-search">
+                            <label htmlFor="customer-search">Search users</label>
+                            <input
+                                id="customer-search"
+                                type="search"
+                                value={search}
+                                onChange={(event) => {
+                                    setPage(1);
+                                    setSearch(event.target.value);
+                                }}
+                                placeholder="Search by name, email or phone..."
+                            />
+                        </div>
+                    </div>
+                )}
+                pagination={(
+                    <div className="admin-pagination">
+                        <button
+                            className="btn btn-outline btn-small"
+                            disabled={!pagination.hasPreviousPage || loading}
+                            onClick={() => setPage((value) => value - 1)}
+                        >
+                            Previous
+                        </button>
+                        <span>Page {pagination.page || page} of {pagination.totalPages || 1}</span>
+                        <button
+                            className="btn btn-outline btn-small"
+                            disabled={!pagination.hasNextPage || loading}
+                            onClick={() => setPage((value) => value + 1)}
+                        >
+                            Next
+                        </button>
+                    </div>
+                )}
+            />
         </section>
     );
 }

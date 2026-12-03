@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import PageHeader from '../../components/admin/PageHeader';
+import DataTable from '../../components/admin/DataTable/DataTable';
 import '../../styles/admin/pages/admin.css';
 
 export default function Brands() {
@@ -95,6 +96,47 @@ export default function Brands() {
 
     if (loading) return <div className="admin-state">Loading brands...</div>;
 
+    const columns = [
+        { key: 'name', header: 'Brand Name', className: 'category-name-cell' },
+    ];
+
+    const renderRow = (brand, index, { key }) => {
+        if (editingBrand?.id !== brand.id) return null;
+
+        return (
+            <tr key={key}>
+                <td colSpan="2">
+                    <form onSubmit={handleEdit} className="category-edit-form">
+                        <input
+                            type="text"
+                            value={editingBrand.name}
+                            onChange={(e) =>
+                                setEditingBrand({
+                                    ...editingBrand,
+                                    name: e.target.value,
+                                })
+                            }
+                            autoFocus
+                        />
+
+                        <div className="category-actions">
+                            <button type="submit" className="btn btn-primary btn-small">
+                                Save
+                            </button>
+                            <button
+                                type="button"
+                                className="btn btn-outline btn-small"
+                                onClick={() => setEditingBrand(null)}
+                            >
+                                Cancel
+                            </button>
+                        </div>
+                    </form>
+                </td>
+            </tr>
+        );
+    };
+
     return (
         <section className="admin-page">
             <PageHeader
@@ -113,113 +155,49 @@ export default function Brands() {
 
             {error && <div className="admin-alert">{error}</div>}
 
-            {showAddForm && (
-                <form className="admin-form" onSubmit={handleAdd}>
-                    <div className="admin-field">
-                        <span>Brand Name</span>
-                        <input
-                            type="text"
-                            value={newBrandName}
-                            onChange={(e) => setNewBrandName(e.target.value)}
-                            placeholder="Enter brand name"
-                            autoFocus
-                        />
-                    </div>
-                    <div className="admin-form-actions">
-                        <button type="button" className="btn btn-outline" onClick={() => setShowAddForm(false)}>Cancel</button>
-                        <button type="submit" className="btn btn-primary">Add Brand</button>
-                    </div>
-                </form>
-            )}
-
-            <div className="admin-table-wrap">
-                {brands.length === 0 ? (
-                    <div className="admin-state">
-                        No brands found
-                    </div>
-                ) : (
-                    <table className="admin-table">
-                        <thead>
-                            <tr>
-                                <th>Brand Name</th>
-                                <th className="text-right">Actions</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            {brands.map((brand) => (
-                                <tr key={brand.id}>
-                                    {editingBrand?.id === brand.id ? (
-                                        <td colSpan="2">
-                                            <form
-                                                onSubmit={handleEdit}
-                                                className="category-edit-form"
-                                            >
-                                                <input
-                                                    type="text"
-                                                    value={editingBrand.name}
-                                                    onChange={(e) =>
-                                                        setEditingBrand({
-                                                            ...editingBrand,
-                                                            name: e.target.value,
-                                                        })
-                                                    }
-                                                    autoFocus
-                                                />
-
-                                                <div className="category-actions">
-                                                    <button
-                                                        type="submit"
-                                                        className="btn btn-primary btn-small"
-                                                    >
-                                                        Save
-                                                    </button>
-
-                                                    <button
-                                                        type="button"
-                                                        className="btn btn-outline btn-small"
-                                                        onClick={() => setEditingBrand(null)}
-                                                    >
-                                                        Cancel
-                                                    </button>
-                                                </div>
-                                            </form>
-                                        </td>
-                                    ) : (
-                                        <>
-                                            <td className="category-name-cell">
-                                                {brand.name}
-                                            </td>
-
-                                            <td className="category-actions-cell text-right">
-                                                <div className="category-actions">
-                                                    <button
-                                                        className="btn btn-outline btn-small"
-                                                        onClick={() =>
-                                                            setEditingBrand(brand)
-                                                        }
-                                                    >
-                                                        Edit
-                                                    </button>
-
-                                                    <button
-                                                        className="btn btn-danger btn-small"
-                                                        onClick={() =>
-                                                            handleDelete(brand.id)
-                                                        }
-                                                    >
-                                                        Delete
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </>
-                                    )}
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+            <DataTable
+                ariaLabel="Brands"
+                columns={columns}
+                rows={brands}
+                rowKey="id"
+                emptyTitle="No brands found"
+                emptyMessage=""
+                renderRow={renderRow}
+                toolbar={showAddForm && (
+                    <form className="admin-form" onSubmit={handleAdd}>
+                        <div className="admin-field">
+                            <span>Brand Name</span>
+                            <input
+                                type="text"
+                                value={newBrandName}
+                                onChange={(e) => setNewBrandName(e.target.value)}
+                                placeholder="Enter brand name"
+                                autoFocus
+                            />
+                        </div>
+                        <div className="admin-form-actions">
+                            <button type="button" className="btn btn-outline" onClick={() => setShowAddForm(false)}>Cancel</button>
+                            <button type="submit" className="btn btn-primary">Add Brand</button>
+                        </div>
+                    </form>
                 )}
-            </div>
+                rowActions={(brand) => (
+                    <>
+                        <button
+                            className="btn btn-outline btn-small"
+                            onClick={() => setEditingBrand(brand)}
+                        >
+                            Edit
+                        </button>
+                        <button
+                            className="btn btn-danger btn-small"
+                            onClick={() => handleDelete(brand.id)}
+                        >
+                            Delete
+                        </button>
+                    </>
+                )}
+            />
         </section>
     );
 }

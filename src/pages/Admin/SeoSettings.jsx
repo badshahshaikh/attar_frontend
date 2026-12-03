@@ -1,5 +1,6 @@
 import React from 'react';
 import PageHeader from '../../components/admin/PageHeader';
+import DataTable from '../../components/admin/DataTable/DataTable';
 import { useSeoSettings } from '../../features/seo/hooks/useSeoSettings';
 import '../../styles/admin/shared/admin-shared.css';
 
@@ -21,6 +22,13 @@ export default function SeoSettings() {
 
     const inForm = isCreating || !!editing;
 
+    const columns = [
+        { key: 'route_path', header: 'Route', render: (s) => s.route_path || '-' },
+        { key: 'page_type', header: 'Page Type', render: (s) => s.page_type || '-' },
+        { key: 'seo_title', header: 'Title', render: (s) => s.seo_title || '-' },
+        { key: 'is_published', header: 'Published', render: (s) => (s.is_published ? 'Yes' : 'No') },
+    ];
+
     return (
         <section className="admin-page">
             <PageHeader
@@ -36,37 +44,36 @@ export default function SeoSettings() {
             />
 
             {error && <div className="admin-alert">{error}</div>}
-            {success && <div className="admin-alert" style={{ backgroundColor: '#d4edda', color: '#155724' }}>{success}</div>}
+            {success && <div className="admin-alert admin-alert-success">{success}</div>}
 
             {!inForm ? (
                 <div className="admin-form">
-                    {settings.length === 0 ? (
-                        <div className="admin-state">No SEO settings yet. Create one to get started.</div>
-                    ) : (
-                        <table className="admin-table">
-                            <thead><tr><th>Route</th><th>Page Type</th><th>Title</th><th>Published</th><th>Actions</th></tr></thead>
-                            <tbody>
-                                {settings.map((s) => (
-                                    <tr key={s.route_path}>
-                                        <td>{s.route_path}</td>
-                                        <td>{s.page_type}</td>
-                                        <td>{s.seo_title || '-'}</td>
-                                        <td>{s.is_published ? 'Yes' : 'No'}</td>
-                                        <td>
-                                            <button className="btn btn-outline" onClick={() => startEdit(s)}>Edit</button>
-                                            <button className="btn btn-outline" style={{ marginLeft: 8 }} onClick={() => handleDelete(s.route_path)}>Delete</button>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    )}
+                    <DataTable
+                        ariaLabel="SEO settings"
+                        columns={columns}
+                        rows={settings}
+                        rowKey="route_path"
+                        loading={loading && settings.length === 0}
+                        emptyTitle="No SEO settings yet"
+                        emptyMessage="Create one to get started."
+                        rowActions={(s) => (
+                            <>
+                                <button className="btn btn-outline" onClick={() => startEdit(s)}>Edit</button>
+                                <button className="btn btn-outline" onClick={() => handleDelete(s.route_path)}>Delete</button>
+                            </>
+                        )}
+                    />
                 </div>
             ) : showJsonEditor ? (
                 <div className="admin-form">
                     <div className="admin-field admin-field-wide">
                         <span>JSON Configuration</span>
-                        <textarea value={jsonText} onChange={(e) => setJsonText(e.target.value)} rows={20} style={{ fontFamily: 'monospace', fontSize: '14px' }} />
+                        <textarea
+                            className="admin-json-textarea"
+                            value={jsonText}
+                            onChange={(e) => setJsonText(e.target.value)}
+                            rows={20}
+                        />
                         {jsonError && <div className="admin-alert">{jsonError}</div>}
                     </div>
                     <div className="admin-form-actions">
@@ -121,13 +128,16 @@ export default function SeoSettings() {
                         <h3>Structured Data (JSON)</h3>
                         <div className="admin-field admin-field-wide">
                             <span>JSON-LD Object</span>
-                            <textarea rows={8} style={{ fontFamily: 'monospace', fontSize: '13px' }}
+                            <textarea
+                                rows={8}
+                                className="admin-json-textarea admin-json-textarea--compact"
                                 value={typeof form.structured_data === 'string' ? form.structured_data : JSON.stringify(form.structured_data || {}, null, 2)}
                                 onChange={(e) => {
                                     const v = e.target.value;
                                     try { handleFieldChange('structured_data', JSON.parse(v)); }
                                     catch { handleFieldChange('structured_data', v); }
-                                }} />
+                                }}
+                            />
                         </div>
                     </div>
                     <div className="admin-form-actions">

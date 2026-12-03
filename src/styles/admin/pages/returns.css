@@ -2,11 +2,15 @@
    plus the order-modal primitives from Orders.css. Only return-specific
    additions live here. */
 
-/* Neutral badge for in-progress return states (mirrors Orders.css, which is
-   only loaded on the Orders page). */
+/* In-progress badge states use admin status tokens. */
 .status-neutral {
-    background: var(--color-bg-secondary);
-    color: var(--color-text-secondary);
+    background: var(--admin-info-bg);
+    color: var(--admin-info-text);
+}
+
+.status-warning {
+    background: var(--admin-warning-bg);
+    color: var(--admin-warning-text);
 }
 
 /* Muted secondary text helper used across the page. */
