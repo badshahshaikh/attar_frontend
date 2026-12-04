@@ -1,18 +1,10 @@
 import React from 'react';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
 import DashboardCard, { CardSkeleton, CardError, CardEmpty, SrTable } from '../DashboardCard';
-import { useAnalyticsQuery } from '../useAnalyticsQuery';
-import { fetchOrderStatus } from '../../../../services/analyticsService';
-import { buildRangeQuery } from '../../../../utils/dateRange';
 import { mapStatusBreakdown, hasRows, sumField, statusClass } from '../analyticsMappers';
 
-export default function OrderStatusDonut({ range }) {
-    const params = buildRangeQuery(range);
-    const key = JSON.stringify(params);
-    const { data, loading, error, retry } = useAnalyticsQuery(
-        (signal) => fetchOrderStatus(params, signal),
-        [key]
-    );
+export default function OrderStatusDonut({ resource }) {
+    const { data, loading, error, retry } = resource || {};
 
     const slices = mapStatusBreakdown(data?.breakdown);
     const total = sumField(slices, 'value');

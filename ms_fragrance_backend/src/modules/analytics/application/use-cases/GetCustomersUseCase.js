@@ -1,4 +1,5 @@
 import { logger } from '../../../../shared/logging/logger.js';
+import { runWithConcurrency } from '../../../../shared/concurrency/run-with-concurrency.js';
 import { aggregateDaily } from '../../series.js';
 import { pickGranularity } from '../../date-range.js';
 
@@ -20,12 +21,12 @@ class GetCustomersUseCase {
     async execute({ from, to, granularity, limit }) {
         try {
             const resolvedGranularity = granularity || pickGranularity(from, to);
-            const [newCustomers, buyerStats, daily, top] = await Promise.all([
-                this.analyticsRepository.getNewCustomers(from, to),
-                this.analyticsRepository.getCustomerBuyerStats(from, to),
-                this.analyticsRepository.getNewCustomersDaily(from, to),
-                this.analyticsRepository.getTopCustomers(from, to, limit),
-            ]);
+            const [newCustomers, buyerStats, daily, top] = await runWithConcurrency([
+                () => this.analyticsRepository.getNewCustomers(from, to),
+                () => this.analyticsRepository.getCustomerBuyerStats(from, to),
+                () => this.analyticsRepository.getNewCustomersDaily(from, to),
+                () => this.analyticsRepository.getTopCustomers(from, to, limit),
+            ], 2);
 
             return {
                 new: newCustomers,

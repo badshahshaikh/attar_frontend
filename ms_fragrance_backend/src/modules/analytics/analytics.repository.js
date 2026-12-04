@@ -124,6 +124,84 @@ function createAnalyticsRepository({ query }) {
         },
 
         /**
+         * Summary-card metrics in one round trip: operational order counts,
+         * qualifying revenue/orders/items, refunds and new customers. The
+         * individual methods below remain available for focused use/tests, but
+         * the dashboard summary uses this single aggregate to avoid four
+         * concurrent connections per window.
+         */
+        async getSummaryMetrics(from, to) {
+            const sql = `
+                SELECT
+                    COUNT(*)::int AS total_orders,
+                    COUNT(*) FILTER (
+                        WHERE payment_status = 'paid'
+                          AND status IN ('placed','confirmed','packed')
+                    )::int AS pending_orders,
+                    COUNT(*) FILTER (
+                        WHERE payment_status = 'unpaid' AND status <> 'cancelled'
+                    )::int AS awaiting_payment_orders,
+                    COALESCE(SUM(total) FILTER (
+                        WHERE payment_status = 'unpaid' AND status <> 'cancelled'
+                    ), 0)::numeric AS awaiting_payment_amount,
+                    COUNT(*) FILTER (WHERE status = 'shipped')::int AS shipped_orders,
+                    COUNT(*) FILTER (WHERE status = 'delivered')::int AS completed_orders,
+                    COUNT(*) FILTER (WHERE status = 'cancelled')::int AS cancelled_orders,
+                    COALESCE(SUM(total) FILTER (
+                        WHERE ${QUALIFYING_ORDER_SQL}
+                    ), 0)::numeric AS gross_revenue,
+                    COUNT(*) FILTER (
+                        WHERE ${QUALIFYING_ORDER_SQL}
+                    )::int AS qualifying_orders,
+                    (
+                        SELECT COALESCE(SUM(oi.quantity), 0)::int
+                        FROM public.order_items oi
+                        JOIN public.orders o2 ON o2.id = oi.order_id
+                        WHERE o2.created_at >= $1 AND o2.created_at < $2
+                          AND ${QUALIFYING_ORDER_SQL}
+                    ) AS items_sold,
+                    (
+                        SELECT COALESCE(SUM(amount), 0)::numeric
+                        FROM public.return_refunds
+                        WHERE refunded_at >= $1 AND refunded_at < $2
+                    ) AS refunds_total,
+                    (
+                        SELECT COUNT(*)::int
+                        FROM public.users
+                        WHERE role = 'customer'
+                          AND created_at >= $1 AND created_at < $2
+                    ) AS new_customers
+                FROM public.orders
+                WHERE created_at >= $1 AND created_at < $2
+            `;
+            try {
+                const result = await query(sql, [from.toISOString(), to.toISOString()]);
+                const row = result.rows[0] || {};
+                return {
+                    orderCounts: {
+                        totalOrders: toNumber(row.total_orders),
+                        pendingOrders: toNumber(row.pending_orders),
+                        awaitingPaymentOrders: toNumber(row.awaiting_payment_orders),
+                        awaitingPaymentAmount: toNumber(row.awaiting_payment_amount),
+                        shippedOrders: toNumber(row.shipped_orders),
+                        completedOrders: toNumber(row.completed_orders),
+                        cancelledOrders: toNumber(row.cancelled_orders),
+                    },
+                    revenueMetrics: {
+                        grossRevenue: toNumber(row.gross_revenue),
+                        qualifyingOrders: toNumber(row.qualifying_orders),
+                        itemsSold: toNumber(row.items_sold),
+                    },
+                    refundsTotal: toNumber(row.refunds_total),
+                    newCustomers: toNumber(row.new_customers),
+                };
+            } catch (error) {
+                logger.error('[ANALYTICS_SUMMARY_METRICS_ERROR]', { errorMessage: error.message });
+                throw error;
+            }
+        },
+
+        /**
          * Revenue metrics from QUALIFYING orders only (see QUALIFYING_ORDER_SQL):
          * gross revenue, qualifying order count and items sold. Average order
          * value is derived by the use case (gross / qualifying, 0 when none).

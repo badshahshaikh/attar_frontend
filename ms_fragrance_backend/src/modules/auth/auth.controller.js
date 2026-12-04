@@ -13,6 +13,11 @@ import {
     clearCustomerCookie,
 } from './auth.cookie.js';
 import { logger } from '../../shared/logging/logger.js';
+import { DATABASE_UNAVAILABLE_MESSAGE } from '../../core/errors/DatabaseUnavailableError.js';
+
+function isDatabaseUnavailable(error) {
+    return error?.code === 'DATABASE_UNAVAILABLE';
+}
 
 function createAuthController({ authService }) {
     return {
@@ -48,6 +53,13 @@ function createAuthController({ authService }) {
                 logger.error('Login error:', {
                     errorMessage: error.message,
                 });
+
+                if (isDatabaseUnavailable(error)) {
+                    return res.status(503).json({
+                        success: false,
+                        message: DATABASE_UNAVAILABLE_MESSAGE,
+                    });
+                }
 
                 return res.status(500).json({
                     success: false,
@@ -95,6 +107,13 @@ function createAuthController({ authService }) {
 
                 logger.error('Customer registration error:', { errorMessage: error.message });
 
+                if (isDatabaseUnavailable(error)) {
+                    return res.status(503).json({
+                        success: false,
+                        message: DATABASE_UNAVAILABLE_MESSAGE,
+                    });
+                }
+
                 return res.status(500).json({
                     success: false,
                     message: 'We could not create your account. Please try again.',
@@ -127,6 +146,13 @@ function createAuthController({ authService }) {
             } catch (error) {
                 logger.error('Customer login error:', { errorMessage: error.message });
 
+                if (isDatabaseUnavailable(error)) {
+                    return res.status(503).json({
+                        success: false,
+                        message: DATABASE_UNAVAILABLE_MESSAGE,
+                    });
+                }
+
                 return res.status(500).json({
                     success: false,
                     message: 'We could not sign you in right now. Please try again.',
@@ -152,6 +178,13 @@ function createAuthController({ authService }) {
                 }
 
                 logger.error('Customer profile error:', { errorMessage: error.message });
+
+                if (isDatabaseUnavailable(error)) {
+                    return res.status(503).json({
+                        success: false,
+                        message: DATABASE_UNAVAILABLE_MESSAGE,
+                    });
+                }
 
                 return res.status(500).json({
                     success: false,
@@ -182,6 +215,13 @@ function createAuthController({ authService }) {
 
                 logger.error('Customer profile update error:', { errorMessage: error.message });
 
+                if (isDatabaseUnavailable(error)) {
+                    return res.status(503).json({
+                        success: false,
+                        message: DATABASE_UNAVAILABLE_MESSAGE,
+                    });
+                }
+
                 return res.status(500).json({
                     success: false,
                     message: 'Unable to update your profile',
@@ -208,6 +248,13 @@ function createAuthController({ authService }) {
                 }
 
                 logger.error('Customer password change error:', { errorMessage: error.message });
+
+                if (isDatabaseUnavailable(error)) {
+                    return res.status(503).json({
+                        success: false,
+                        message: DATABASE_UNAVAILABLE_MESSAGE,
+                    });
+                }
 
                 return res.status(500).json({
                     success: false,

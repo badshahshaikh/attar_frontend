@@ -1,18 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import DashboardCard, { CardSkeleton, CardError, CardEmpty } from '../DashboardCard';
-import { useAnalyticsQuery } from '../useAnalyticsQuery';
-import { fetchProducts } from '../../../../services/analyticsService';
-import { buildRangeQuery } from '../../../../utils/dateRange';
 import { hasRows } from '../analyticsMappers';
 
-export default function StockAlerts({ range }) {
-    const params = buildRangeQuery(range);
-    const key = JSON.stringify(params);
-    const { data, loading, error, retry } = useAnalyticsQuery(
-        (signal) => fetchProducts(params, signal),
-        [key]
-    );
+export default function StockAlerts({ resource }) {
+    const { data, loading, error, retry } = resource || {};
 
     const lowStock = data?.lowStock || [];
     const outOfStock = data?.outOfStock || [];

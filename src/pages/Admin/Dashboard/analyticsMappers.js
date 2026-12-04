@@ -88,3 +88,10 @@ export function sumField(rows, key) {
     if (!Array.isArray(rows)) return 0;
     return rows.reduce((total, row) => total + (Number(row?.[key]) || 0), 0);
 }
+
+/** Human-friendly analytics error text. 503 = backend is busy/throttling. */
+export function friendlyAnalyticsError(error) {
+    if (error?.status === 503) return 'Server is busy, retrying...';
+    if (typeof error === 'string') return error || 'Unable to load data.';
+    return error?.message || 'Unable to load data.';
+}

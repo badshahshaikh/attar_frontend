@@ -36,6 +36,9 @@ function createSeoController({
                 res.json(sitemap);
             } catch (error) {
                 logger.error('[SEO_SITEMAP_ERROR]', { errorMessage: error.message });
+                if (error.code === 'DATABASE_UNAVAILABLE') {
+                    return res.status(503).json({ error: error.message });
+                }
                 res.status(500).json({ error: 'Failed to build sitemap' });
             }
         },

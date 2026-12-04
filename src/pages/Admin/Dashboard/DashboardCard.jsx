@@ -1,4 +1,5 @@
 import React from 'react';
+import { friendlyAnalyticsError } from './analyticsMappers';
 
 /**
  * DashboardCard — Shared card shell: title, one-line subtitle, and body.
@@ -29,7 +30,7 @@ export function CardSkeleton({ rows = 3 }) {
 export function CardError({ message, onRetry }) {
     return (
         <div className="dash-state dash-state--error" role="alert">
-            <p>{message || 'Unable to load data.'}</p>
+            <p>{friendlyAnalyticsError(message)}</p>
             <button type="button" className="btn btn-outline btn-small" onClick={onRetry}>
                 Retry
             </button>

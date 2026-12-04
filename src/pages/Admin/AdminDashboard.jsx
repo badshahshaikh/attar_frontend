@@ -4,6 +4,7 @@ import PageHeader from '../../components/admin/PageHeader';
 import DateRangeFilter from './Dashboard/DateRangeFilter';
 import SummaryCards from './Dashboard/SummaryCards';
 import { CardSkeleton } from './Dashboard/DashboardCard';
+import { useDashboardData } from './Dashboard/useDashboardData';
 import { DEFAULT_RANGE } from '../../utils/dateRange';
 import './Dashboard/dashboard.css';
 
@@ -21,6 +22,7 @@ const fallback = <CardSkeleton />;
 export default function AdminDashboard() {
     const [range, setRange] = useState({ range: DEFAULT_RANGE, from: '', to: '' });
     const [compare, setCompare] = useState(false);
+    const dashboard = useDashboardData({ range, compare });
 
     return (
         <section className="admin-page">
@@ -45,35 +47,35 @@ export default function AdminDashboard() {
 
             <div className="dash-grid">
                 <div className="dash-full">
-                    <SummaryCards range={range} compare={compare} />
+                    <SummaryCards resource={dashboard.summary} compare={compare} />
                 </div>
 
                 <div className="dash-col-4">
-                    <Suspense fallback={fallback}><RevenueTrend range={range} /></Suspense>
+                    <Suspense fallback={fallback}><RevenueTrend resource={dashboard.revenue} /></Suspense>
                 </div>
                 <div className="dash-col-2">
-                    <Suspense fallback={fallback}><OrderStatusDonut range={range} /></Suspense>
+                    <Suspense fallback={fallback}><OrderStatusDonut resource={dashboard.orderStatus} /></Suspense>
                 </div>
 
                 <div className="dash-col-3">
-                    <Suspense fallback={fallback}><CustomerGrowth range={range} /></Suspense>
+                    <Suspense fallback={fallback}><CustomerGrowth resource={dashboard.customers} /></Suspense>
                 </div>
                 <div className="dash-col-3">
-                    <Suspense fallback={fallback}><BestSellers range={range} /></Suspense>
+                    <Suspense fallback={fallback}><BestSellers resource={dashboard.products} /></Suspense>
                 </div>
 
                 <div className="dash-col-2">
-                    <Suspense fallback={fallback}><CategoryRevenue range={range} /></Suspense>
+                    <Suspense fallback={fallback}><CategoryRevenue resource={dashboard.products} /></Suspense>
                 </div>
                 <div className="dash-col-2">
-                    <Suspense fallback={fallback}><TopCustomers range={range} /></Suspense>
+                    <Suspense fallback={fallback}><TopCustomers resource={dashboard.customers} /></Suspense>
                 </div>
                 <div className="dash-col-2">
-                    <Suspense fallback={fallback}><StockAlerts range={range} /></Suspense>
+                    <Suspense fallback={fallback}><StockAlerts resource={dashboard.products} /></Suspense>
                 </div>
 
                 <div className="dash-full">
-                    <Suspense fallback={fallback}><LatestOrders /></Suspense>
+                    <Suspense fallback={fallback}><LatestOrders resource={dashboard.orders} /></Suspense>
                 </div>
             </div>
 

@@ -1,17 +1,9 @@
 import React from 'react';
 import DashboardCard, { CardSkeleton, CardError, CardEmpty, SrTable } from '../DashboardCard';
-import { useAnalyticsQuery } from '../useAnalyticsQuery';
-import { fetchCustomers } from '../../../../services/analyticsService';
-import { buildRangeQuery } from '../../../../utils/dateRange';
 import { hasRows, formatCurrency } from '../analyticsMappers';
 
-export default function TopCustomers({ range }) {
-    const params = buildRangeQuery(range);
-    const key = JSON.stringify(params);
-    const { data, loading, error, retry } = useAnalyticsQuery(
-        (signal) => fetchCustomers(params, signal),
-        [key]
-    );
+export default function TopCustomers({ resource }) {
+    const { data, loading, error, retry } = resource || {};
 
     const top = (data?.top || []).slice(0, 10);
 

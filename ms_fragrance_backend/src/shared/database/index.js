@@ -1,15 +1,11 @@
-import pg from 'pg';
+import database from '../../infrastructure/database/postgres-database.js';
 
-const { Pool } = pg;
-
-export const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
-});
-
-// Add this function below the pool
+// Reuse the single module-scope pool from the database infrastructure. Creating
+// a second `new Pool(...)` here used to bypass DB_POOL_MAX/timeouts and doubled
+// the connection budget, especially on serverless.
 export async function checkDatabaseConnection() {
     try {
-        const result = await pool.query('SELECT NOW()');
+        const result = await database.query('SELECT NOW()');
 
         console.log(
             '[DB_DIAGNOSTIC] Connection successful:',
@@ -24,7 +20,6 @@ export async function checkDatabaseConnection() {
         console.error('[DB_DIAGNOSTIC] Connection failed:', {
             message: error.message,
             code: error.code,
-            stack: error.stack,
         });
 
         throw error;

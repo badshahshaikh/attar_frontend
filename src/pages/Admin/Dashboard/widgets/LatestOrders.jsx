@@ -1,17 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import DashboardCard, { CardSkeleton, CardError, CardEmpty } from '../DashboardCard';
-import { useAnalyticsQuery } from '../useAnalyticsQuery';
-import { fetchOrders } from '../../../../services/adminOrderService';
 import { statusLabel, statusBadgeClass } from '../analyticsMappers';
 
-export default function LatestOrders() {
-    // Loads once on mount; no date dependency. fetchOrders does not accept a
-    // signal, so the hook's request-id guard handles staleness.
-    const { data, loading, error, retry } = useAnalyticsQuery(
-        () => fetchOrders({ page: 1, limit: 5 }),
-        []
-    );
+export default function LatestOrders({ resource }) {
+    // Loaded once by useDashboardData; no date dependency.
+    const { data, loading, error, retry } = resource || {};
 
     const orders = data?.orders || [];
 

@@ -1,9 +1,6 @@
 import React from 'react';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
 import DashboardCard, { CardSkeleton, CardError, CardEmpty, SrTable } from '../DashboardCard';
-import { useAnalyticsQuery } from '../useAnalyticsQuery';
-import { fetchProducts } from '../../../../services/analyticsService';
-import { buildRangeQuery } from '../../../../utils/dateRange';
 import { hasRows, sumField, formatCurrency } from '../analyticsMappers';
 
 const CATEGORY_COLORS = [
@@ -13,13 +10,8 @@ const CATEGORY_COLORS = [
     'color-mix(in srgb, var(--admin-accent) 25%, white)',
 ];
 
-export default function CategoryRevenue({ range }) {
-    const params = buildRangeQuery(range);
-    const key = JSON.stringify(params);
-    const { data, loading, error, retry } = useAnalyticsQuery(
-        (signal) => fetchProducts(params, signal),
-        [key]
-    );
+export default function CategoryRevenue({ resource }) {
+    const { data, loading, error, retry } = resource || {};
 
     const categories = data?.categories || [];
     const total = sumField(categories, 'revenue');

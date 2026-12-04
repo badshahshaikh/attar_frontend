@@ -1,4 +1,5 @@
 import { logger } from '../../../../shared/logging/logger.js';
+import { runWithConcurrency } from '../../../../shared/concurrency/run-with-concurrency.js';
 
 /**
  * GetProductsUseCase — Product / inventory analytics for a window.
@@ -16,13 +17,13 @@ class GetProductsUseCase {
 
     async execute({ from, to, limit, lowStockThreshold }) {
         try {
-            const [best, worst, categories, lowStock, outOfStock] = await Promise.all([
-                this.analyticsRepository.getProductSales(from, to, { limit, order: 'desc' }),
-                this.analyticsRepository.getProductSales(from, to, { limit, order: 'asc' }),
-                this.analyticsRepository.getCategorySales(from, to),
-                this.analyticsRepository.getLowStock(lowStockThreshold),
-                this.analyticsRepository.getOutOfStock(),
-            ]);
+            const [best, worst, categories, lowStock, outOfStock] = await runWithConcurrency([
+                () => this.analyticsRepository.getProductSales(from, to, { limit, order: 'desc' }),
+                () => this.analyticsRepository.getProductSales(from, to, { limit, order: 'asc' }),
+                () => this.analyticsRepository.getCategorySales(from, to),
+                () => this.analyticsRepository.getLowStock(lowStockThreshold),
+                () => this.analyticsRepository.getOutOfStock(),
+            ], 2);
 
             return { best, worst, categories, lowStock, outOfStock };
         } catch (error) {

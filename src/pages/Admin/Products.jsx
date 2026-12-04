@@ -1,14 +1,47 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import ProductTable from '../../components/admin/ProductTable';
 import PageHeader from '../../components/admin/PageHeader';
+import DataTable from '../../components/admin/DataTable/DataTable';
 import { deleteProduct, deleteProducts, fetchProducts } from '../../services/productService';
+import { isProductAvailable } from '../../utils/stock';
+
+const inrNumber = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
+const formatMoney = (value) => `₹${inrNumber.format(Number(value || 0))}`;
+
+/**
+ * Header checkbox for the selection column. DataTable's built-in selection
+ * emits generic "row N" labels; products keep the descriptive
+ * "Select all products on this page" / "Select <name>" labels and the
+ * indeterminate state used before the migration.
+ */
+function SelectAllProductsCheckbox({ checked, indeterminate, disabled, onChange }) {
+    const selectAllRef = useRef(null);
+
+    useEffect(() => {
+        if (selectAllRef.current) {
+            selectAllRef.current.indeterminate = indeterminate;
+        }
+    }, [indeterminate]);
+
+    return (
+        <input
+            ref={selectAllRef}
+            type="checkbox"
+            className="admin-checkbox"
+            aria-label="Select all products on this page"
+            checked={checked}
+            disabled={disabled}
+            onChange={event => onChange(event.target.checked)}
+        />
+    );
+}
 
 export default function Products() {
     const [data, setData] = useState({ products: [], pagination: {} });
     const [search, setSearch] = useState('');
     const [page, setPage] = useState(1);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
     const [deletingId, setDeletingId] = useState(null);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
@@ -18,7 +51,7 @@ export default function Products() {
 
     const load = async () => {
         setLoading(true);
-        setError('');
+        setLoadError('');
 
         try {
             const result = await fetchProducts({
@@ -29,7 +62,7 @@ export default function Products() {
 
             setData(result);
         } catch (loadError) {
-            setError(
+            setLoadError(
                 loadError.status === 401
                     ? 'Your session has expired.'
                     : 'Unable to load products.'
@@ -116,6 +149,85 @@ export default function Products() {
     };
 
     const pagination = data.pagination || {};
+    const selectableIds = data.products.map(product => product.id);
+    const selectedOnPage = selectableIds.filter(id => selectedIds.has(id)).length;
+    const allSelectedOnPage = selectableIds.length > 0 && selectedOnPage === selectableIds.length;
+    const someSelectedOnPage = selectedOnPage > 0 && !allSelectedOnPage;
+
+    const columns = [
+        {
+            key: 'select',
+            header: (
+                <SelectAllProductsCheckbox
+                    checked={allSelectedOnPage}
+                    indeterminate={someSelectedOnPage}
+                    disabled={loading || bulkDeleting || selectableIds.length === 0}
+                    onChange={handleToggleSelectAll}
+                />
+            ),
+            className: 'admin-table-checkbox',
+            render: product => (
+                <input
+                    type="checkbox"
+                    className="admin-checkbox"
+                    aria-label={`Select ${product.name}`}
+                    checked={selectedIds.has(product.id)}
+                    disabled={bulkDeleting}
+                    onChange={event => handleToggleSelect(product.id, event.target.checked)}
+                />
+            ),
+        },
+        {
+            key: 'product',
+            header: 'Product',
+            render: product => (
+                <div className="admin-product-cell">
+                    <img src={product.imageUrl || '/placeholder-product.jpg'} alt="" loading="lazy" decoding="async" width={48} height={56} />
+                    <span>{product.name}</span>
+                </div>
+            ),
+        },
+        {
+            key: 'brand',
+            header: 'Brand',
+            render: product => product.brand || '-',
+        },
+        {
+            key: 'category',
+            header: 'Category',
+            render: product => product.fragranceType || product.category || '-',
+        },
+        {
+            key: 'price',
+            header: 'Price',
+            align: 'right',
+            render: product => formatMoney(product.price),
+        },
+        {
+            key: 'status',
+            header: 'Status',
+            render: product => (
+                <span className={isProductAvailable(product) ? 'status status-good' : 'status'}>
+                    {isProductAvailable(product) ? 'In stock' : 'Out of stock'}
+                </span>
+            ),
+        },
+    ];
+
+    const renderActions = product => (
+        <>
+            <Link className="btn btn-outline btn-small" to={`/admin/products/${product.id}/edit`}>Edit</Link>
+            <button
+                className="btn btn-danger btn-small"
+                type="button"
+                disabled={deletingId === product.id || bulkDeleting}
+                onClick={() => handleDelete(product)}
+            >
+                {deletingId === product.id ? 'Deleting...' : 'Delete'}
+            </button>
+        </>
+    );
+
     return (
         <section className="admin-page">
             <PageHeader
@@ -134,56 +246,72 @@ export default function Products() {
                     </>
                 )}
             />
-            <div className="admin-toolbar">
-                <div className="admin-search">
-                    <label htmlFor="product-search">Search products</label>
-                    <input
-                        id="product-search"
-                        type="search"
-                        value={search}
-                        onChange={event => {
-                            setPage(1);
-                            setSearch(event.target.value);
-                        }}
-                        placeholder="Search by name, brand or fragrance family..."
-                    />
-                </div>
-            </div>
-            {error && <div className="admin-alert">{error}</div>}
-            {notice && <div className="admin-alert admin-alert-success">{notice}</div>}
 
-            {selectedIds.size > 0 && (
-                <div className="admin-bulk-bar" role="toolbar" aria-label="Bulk product actions">
-                    <span className="admin-bulk-count">
-                        {selectedIds.size} product{selectedIds.size === 1 ? '' : 's'} selected
-                    </span>
-                    <div className="admin-bulk-actions">
-                        <button
-                            className="btn btn-danger"
-                            type="button"
-                            disabled={bulkDeleting}
-                            onClick={() => setShowBulkConfirm(true)}
-                        >
-                            Delete Selected
-                        </button>
-                        <button
-                            className="btn btn-outline"
-                            type="button"
-                            disabled={bulkDeleting}
-                            onClick={clearSelection}
-                        >
-                            Clear Selection
-                        </button>
+            <DataTable
+                ariaLabel="Products"
+                columns={columns}
+                rows={data.products}
+                rowKey="id"
+                loading={loading}
+                error={loadError}
+                emptyTitle="No products found"
+                emptyMessage="Try another search or add your first product."
+                rowActions={renderActions}
+                toolbar={(
+                    <>
+                        <div className="admin-toolbar">
+                            <div className="admin-search">
+                                <label htmlFor="product-search">Search products</label>
+                                <input
+                                    id="product-search"
+                                    type="search"
+                                    value={search}
+                                    onChange={event => {
+                                        setPage(1);
+                                        setSearch(event.target.value);
+                                    }}
+                                    placeholder="Search by name, brand or fragrance family..."
+                                />
+                            </div>
+                        </div>
+                        {error && <div className="admin-alert">{error}</div>}
+                        {notice && <div className="admin-alert admin-alert-success">{notice}</div>}
+
+                        {selectedIds.size > 0 && (
+                            <div className="admin-bulk-bar" role="toolbar" aria-label="Bulk product actions">
+                                <span className="admin-bulk-count">
+                                    {selectedIds.size} product{selectedIds.size === 1 ? '' : 's'} selected
+                                </span>
+                                <div className="admin-bulk-actions">
+                                    <button
+                                        className="btn btn-danger"
+                                        type="button"
+                                        disabled={bulkDeleting}
+                                        onClick={() => setShowBulkConfirm(true)}
+                                    >
+                                        Delete Selected
+                                    </button>
+                                    <button
+                                        className="btn btn-outline"
+                                        type="button"
+                                        disabled={bulkDeleting}
+                                        onClick={clearSelection}
+                                    >
+                                        Clear Selection
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </>
+                )}
+                pagination={(
+                    <div className="admin-pagination">
+                        <button className="btn btn-outline btn-small" disabled={!pagination.hasPreviousPage || loading} onClick={() => setPage(value => value - 1)}>Previous</button>
+                        <span>Page {pagination.page || page} of {pagination.totalPages || 1}</span>
+                        <button className="btn btn-outline btn-small" disabled={!pagination.hasNextPage || loading} onClick={() => setPage(value => value + 1)}>Next</button>
                     </div>
-                </div>
-            )}
-
-            {loading ? <div className="admin-state">Loading products...</div> : data.products.length ? <ProductTable products={data.products} deletingId={deletingId} onDelete={handleDelete} selectedIds={selectedIds} onToggleSelect={handleToggleSelect} onToggleSelectAll={handleToggleSelectAll} bulkDeleting={bulkDeleting} /> : <div className="admin-state"><h2>No products found</h2><p>Try another search or add your first product.</p></div>}
-            <div className="admin-pagination">
-                <button className="btn btn-outline btn-small" disabled={!pagination.hasPreviousPage || loading} onClick={() => setPage(value => value - 1)}>Previous</button>
-                <span>Page {pagination.page || page} of {pagination.totalPages || 1}</span>
-                <button className="btn btn-outline btn-small" disabled={!pagination.hasNextPage || loading} onClick={() => setPage(value => value + 1)}>Next</button>
-            </div>
+                )}
+            />
 
             {showBulkConfirm && (
                 <div

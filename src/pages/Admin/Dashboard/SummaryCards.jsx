@@ -1,22 +1,15 @@
 import React from 'react';
-import { useAnalyticsQuery } from './useAnalyticsQuery';
-import { fetchSummary } from '../../../services/analyticsService';
-import { buildRangeQuery } from '../../../utils/dateRange';
 import { formatCurrency } from './analyticsMappers';
 import { CardSkeleton, CardError } from './DashboardCard';
 
 /**
  * SummaryCards — Row 1. KPI cards from /api/analytics/summary.
  * Each card shows the value and, when compare is on, the % change vs the
- * previous equal-length window.
+ * previous equal-length window. The request itself is owned by
+ * useDashboardData; this widget only renders the shared summary resource.
  */
-export default function SummaryCards({ range, compare }) {
-    const params = { ...buildRangeQuery(range), ...(compare ? { compare: 'true' } : {}) };
-    const key = JSON.stringify(params);
-    const { data, loading, error, retry } = useAnalyticsQuery(
-        (signal) => fetchSummary(params, signal),
-        [key]
-    );
+export default function SummaryCards({ resource, compare }) {
+    const { data, loading, error, retry } = resource || {};
 
     if (loading) return <CardSkeleton rows={2} />;
     if (error) return <CardError message={error} onRetry={retry} />;

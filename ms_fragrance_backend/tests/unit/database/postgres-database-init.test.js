@@ -62,7 +62,7 @@ test('concurrent queries share one initialization instead of racing', async () =
     assert.equal(countHealthChecks(pool), 1, 'concurrent callers must share one health check');
 });
 
-test('a failed health check is not cached and the next call retries', async () => {
+test('a transiently failed health check is retried and then reused', async () => {
     let attempts = 0;
     const flakyPool = createFakePool();
     const originalQuery = flakyPool.query.bind(flakyPool);
@@ -77,12 +77,13 @@ test('a failed health check is not cached and the next call retries', async () =
         }
         return originalQuery(text, values);
     };
-    const database = createPostgresDatabase(flakyPool);
+    const database = createPostgresDatabase(flakyPool, { retryDelayMs: 0 });
 
-    await assert.rejects(() => database.query('SELECT * FROM products'), /connection refused/);
+    const result = await database.query('SELECT * FROM products');
     await database.query('SELECT * FROM products');
 
-    assert.equal(attempts, 2, 'the retry must issue a fresh health check after failure');
+    assert.deepEqual(result.rows, [{ ok: 1 }]);
+    assert.equal(attempts, 2, 'one retry performs a fresh health check; later queries reuse it');
 });
 
 test('withTransaction still opens, commits, and releases its client', async () => {
@@ -107,4 +108,100 @@ test('closeDb resets initialization so the next query re-validates', async () =>
     await database.query('SELECT * FROM products');
 
     assert.equal(countHealthChecks(pool), 2, 'shutdown must clear the warm flag');
+});
+
+test('retries a transient connection error once, then succeeds', async () => {
+    const pool = createFakePool();
+    const originalQuery = pool.query.bind(pool);
+    let businessAttempts = 0;
+
+    pool.query = async (text, values) => {
+        if (text === 'SELECT * FROM products') {
+            businessAttempts += 1;
+            if (businessAttempts === 1) {
+                const error = new Error('connection reset by peer');
+                error.code = 'ECONNRESET';
+                throw error;
+            }
+        }
+        return originalQuery(text, values);
+    };
+
+    const database = createPostgresDatabase(pool, { retryDelayMs: 0 });
+    const result = await database.query('SELECT * FROM products');
+
+    assert.deepEqual(result.rows, [{ ok: 1 }]);
+    assert.equal(businessAttempts, 2, 'transient error must be retried exactly once');
+});
+
+test('does not retry ordinary SQL errors', async () => {
+    const pool = createFakePool();
+    const originalQuery = pool.query.bind(pool);
+    let businessAttempts = 0;
+    const sqlError = new Error('duplicate key value violates unique constraint');
+    sqlError.code = '23505';
+
+    pool.query = async (text, values) => {
+        if (text === 'INSERT INTO products DEFAULT VALUES') {
+            businessAttempts += 1;
+            throw sqlError;
+        }
+        return originalQuery(text, values);
+    };
+
+    const database = createPostgresDatabase(pool, { retryDelayMs: 0 });
+    await assert.rejects(
+        () => database.query('INSERT INTO products DEFAULT VALUES'),
+        (error) => error === sqlError
+    );
+    assert.equal(businessAttempts, 1, 'only connection errors are retried');
+});
+
+test('maps persistent connection failures to a 503 database error', async () => {
+    const pool = createFakePool();
+    const originalQuery = pool.query.bind(pool);
+
+    pool.query = async (text, values) => {
+        if (text === 'SELECT * FROM products') {
+            const error = new Error('max clients reached in session mode - max clients are limited to pool_size: 15');
+            throw error;
+        }
+        return originalQuery(text, values);
+    };
+
+    const database = createPostgresDatabase(pool, { retryDelayMs: 0 });
+
+    await assert.rejects(
+        () => database.query('SELECT * FROM products'),
+        (error) => {
+            assert.equal(error.statusCode, 503);
+            assert.equal(error.code, 'DATABASE_UNAVAILABLE');
+            assert.equal(error.message, 'Service temporarily busy, please retry');
+            assert.ok(error.cause, 'original error retained for logs only');
+            return true;
+        }
+    );
+});
+
+test('withTransaction releases its client when the callback throws', async () => {
+    const pool = createFakePool();
+    let releases = 0;
+    const client = {
+        async query(text) {
+            if (text === 'SELECT * FROM products') throw new Error('callback failed');
+            return { rows: [] };
+        },
+        release() {
+            releases += 1;
+        },
+    };
+    pool.connect = async () => client;
+
+    const database = createPostgresDatabase(pool, { retryDelayMs: 0 });
+
+    await assert.rejects(
+        () => database.withTransaction((transactionClient) => transactionClient.query('SELECT * FROM products')),
+        /callback failed/
+    );
+    assert.equal(releases, 1, 'client must be released in finally');
 });

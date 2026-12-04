@@ -1,18 +1,10 @@
 import React from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 import DashboardCard, { CardSkeleton, CardError, CardEmpty, SrTable } from '../DashboardCard';
-import { useAnalyticsQuery } from '../useAnalyticsQuery';
-import { fetchCustomers } from '../../../../services/analyticsService';
-import { buildRangeQuery } from '../../../../utils/dateRange';
 import { hasSeriesData } from '../analyticsMappers';
 
-export default function CustomerGrowth({ range }) {
-    const params = buildRangeQuery(range);
-    const key = JSON.stringify(params);
-    const { data, loading, error, retry } = useAnalyticsQuery(
-        (signal) => fetchCustomers(params, signal),
-        [key]
-    );
+export default function CustomerGrowth({ resource }) {
+    const { data, loading, error, retry } = resource || {};
 
     const growth = data?.growth || [];
 

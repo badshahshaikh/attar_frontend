@@ -6,6 +6,7 @@ import cookieParser from 'cookie-parser';
 import { config } from './config/env.js';
 import { corsOptions } from './config/cors.js';
 import { errorHandler } from './shared/errors/error-handler.js';
+import { retryAfterForUnavailable } from './shared/middleware/retry-after.js';
 import { createContainer } from './composition/container.js';
 import { createCustomerContainer } from './modules/customer/customer.container.js';
 import { createPaymentWebhookRouter } from './modules/customer/payment-webhook.router.js';
@@ -21,6 +22,7 @@ const paymentWebhook = createPaymentWebhookRouter(customerContainer.customerServ
 
 app.use(cors(corsOptions));
 app.use(cookieParser());
+app.use(retryAfterForUnavailable);
 
 // Raw-body webhook route (must come before express.json).
 app.use('/api/webhooks', paymentWebhook);
@@ -57,7 +59,7 @@ app.get('/api/health/db', async (req, res) => {
     } catch (error) {
         res.status(503).json({
             connected: false,
-            error: error.message,
+            error: error.isOperational ? error.message : 'Database unavailable',
         });
     }
 });

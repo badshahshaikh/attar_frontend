@@ -10,18 +10,10 @@ import {
     Tooltip,
 } from 'recharts';
 import DashboardCard, { CardSkeleton, CardError, CardEmpty, SrTable } from '../DashboardCard';
-import { useAnalyticsQuery } from '../useAnalyticsQuery';
-import { fetchRevenue } from '../../../../services/analyticsService';
-import { buildRangeQuery } from '../../../../utils/dateRange';
 import { formatCurrency, formatCurrencyCompact, hasSeriesData } from '../analyticsMappers';
 
-export default function RevenueTrend({ range }) {
-    const params = buildRangeQuery(range);
-    const key = JSON.stringify(params);
-    const { data, loading, error, retry } = useAnalyticsQuery(
-        (signal) => fetchRevenue(params, signal),
-        [key]
-    );
+export default function RevenueTrend({ resource }) {
+    const { data, loading, error, retry } = resource || {};
 
     const points = data?.points || [];
 

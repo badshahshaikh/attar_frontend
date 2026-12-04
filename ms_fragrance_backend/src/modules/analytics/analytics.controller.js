@@ -1,12 +1,36 @@
 import { parseAnalyticsQuery } from './analytics.validator.js';
 import { resolveRange } from './date-range.js';
 import { logger } from '../../shared/logging/logger.js';
+import { createAnalyticsCache } from './analytics.cache.js';
 
 /**
  * Analytics controller — Presentation layer for the admin analytics endpoints.
  * Mirrors the orders/returns controllers: 400 on invalid input (ValidationError),
  * 500 with a generic `{ error }` on failure, internals never leaked.
+ *
+ * Successful responses are cached per process (see analytics.cache.js). Errors
+ * are never cached.
  */
+
+function normalizeQueryValue(value) {
+    if (Array.isArray(value)) return value.map(normalizeQueryValue);
+
+    if (value && typeof value === 'object') {
+        return Object.keys(value).sort().reduce((result, key) => {
+            result[key] = normalizeQueryValue(value[key]);
+            return result;
+        }, {});
+    }
+
+    return typeof value === 'string' ? value.trim() : value;
+}
+
+function buildCacheKey(endpoint, query) {
+    // Routes are admin-only; keep that scope explicit in the key in case a
+    // non-admin analytics endpoint is added later.
+    return `${endpoint}:${JSON.stringify(normalizeQueryValue(query || {}))}:admin`;
+}
+
 function createAnalyticsController({
     getSummaryUseCase,
     getRevenueUseCase,
@@ -14,6 +38,7 @@ function createAnalyticsController({
     getCustomersUseCase,
     getProductsUseCase,
     getRefundsUseCase,
+    cache = createAnalyticsCache(),
 }) {
     function resolve(req) {
         const parsed = parseAnalyticsQuery(req.query);
@@ -21,145 +46,103 @@ function createAnalyticsController({
         return { parsed, window };
     }
 
-    return {
-        async summary(req, res) {
-            let parsed;
-            let window;
-            try {
-                ({ parsed, window } = resolve(req));
-            } catch (error) {
-                if (error.statusCode === 400) return res.status(400).json({ error: error.message });
-                throw error;
-            }
+    async function respondCached(req, res, { endpoint, action, logEvent, fallbackMessage }) {
+        let parsed;
+        let window;
+        try {
+            ({ parsed, window } = resolve(req));
+        } catch (error) {
+            if (error.statusCode === 400) return res.status(400).json({ error: error.message });
+            throw error;
+        }
 
-            try {
-                const result = await getSummaryUseCase.execute({ ...window, compare: parsed.compare });
-                res.json(result);
-            } catch (error) {
-                logger.error('[ANALYTICS_SUMMARY_ERROR]', { errorMessage: error.message });
-                const statusCode = error.statusCode || 500;
-                const message = error.isOperational ? error.message : 'Failed to build analytics summary';
-                res.status(statusCode).json({ error: message });
-            }
+        const key = buildCacheKey(endpoint, req.query);
+        const cached = cache.get(key);
+        if (cached !== undefined) {
+            return res.json(cached);
+        }
+
+        try {
+            const result = await action({ parsed, window });
+            cache.set(key, result);
+            return res.json(result);
+        } catch (error) {
+            logger.error(logEvent, { errorMessage: error.message });
+            const statusCode = error.statusCode || 500;
+            const message = error.isOperational ? error.message : fallbackMessage;
+            return res.status(statusCode).json({ error: message });
+        }
+    }
+
+    return {
+        summary(req, res) {
+            return respondCached(req, res, {
+                endpoint: 'summary',
+                action: ({ parsed, window }) => getSummaryUseCase.execute({ ...window, compare: parsed.compare }),
+                logEvent: '[ANALYTICS_SUMMARY_ERROR]',
+                fallbackMessage: 'Failed to build analytics summary',
+            });
         },
 
-        async revenue(req, res) {
-            let parsed;
-            let window;
-            try {
-                ({ parsed, window } = resolve(req));
-            } catch (error) {
-                if (error.statusCode === 400) return res.status(400).json({ error: error.message });
-                throw error;
-            }
-
-            try {
-                const result = await getRevenueUseCase.execute({
+        revenue(req, res) {
+            return respondCached(req, res, {
+                endpoint: 'revenue',
+                action: ({ parsed, window }) => getRevenueUseCase.execute({
                     from: window.from,
                     to: window.to,
                     granularity: parsed.granularity,
-                });
-                res.json(result);
-            } catch (error) {
-                logger.error('[ANALYTICS_REVENUE_ERROR]', { errorMessage: error.message });
-                const statusCode = error.statusCode || 500;
-                const message = error.isOperational ? error.message : 'Failed to build revenue series';
-                res.status(statusCode).json({ error: message });
-            }
+                }),
+                logEvent: '[ANALYTICS_REVENUE_ERROR]',
+                fallbackMessage: 'Failed to build revenue series',
+            });
         },
 
-        async orderStatus(req, res) {
-            let window;
-            try {
-                ({ window } = resolve(req));
-            } catch (error) {
-                if (error.statusCode === 400) return res.status(400).json({ error: error.message });
-                throw error;
-            }
-
-            try {
-                const result = await getOrderStatusUseCase.execute({ from: window.from, to: window.to });
-                res.json(result);
-            } catch (error) {
-                logger.error('[ANALYTICS_ORDER_STATUS_ERROR]', { errorMessage: error.message });
-                const statusCode = error.statusCode || 500;
-                const message = error.isOperational ? error.message : 'Failed to build order status analytics';
-                res.status(statusCode).json({ error: message });
-            }
+        orderStatus(req, res) {
+            return respondCached(req, res, {
+                endpoint: 'order-status',
+                action: ({ window }) => getOrderStatusUseCase.execute({ from: window.from, to: window.to }),
+                logEvent: '[ANALYTICS_ORDER_STATUS_ERROR]',
+                fallbackMessage: 'Failed to build order status analytics',
+            });
         },
 
-        async customers(req, res) {
-            let parsed;
-            let window;
-            try {
-                ({ parsed, window } = resolve(req));
-            } catch (error) {
-                if (error.statusCode === 400) return res.status(400).json({ error: error.message });
-                throw error;
-            }
-
-            try {
-                const result = await getCustomersUseCase.execute({
+        customers(req, res) {
+            return respondCached(req, res, {
+                endpoint: 'customers',
+                action: ({ parsed, window }) => getCustomersUseCase.execute({
                     from: window.from,
                     to: window.to,
                     granularity: parsed.granularity,
                     limit: parsed.limit,
-                });
-                res.json(result);
-            } catch (error) {
-                logger.error('[ANALYTICS_CUSTOMERS_ERROR]', { errorMessage: error.message });
-                const statusCode = error.statusCode || 500;
-                const message = error.isOperational ? error.message : 'Failed to build customer analytics';
-                res.status(statusCode).json({ error: message });
-            }
+                }),
+                logEvent: '[ANALYTICS_CUSTOMERS_ERROR]',
+                fallbackMessage: 'Failed to build customer analytics',
+            });
         },
 
-        async products(req, res) {
-            let parsed;
-            let window;
-            try {
-                ({ parsed, window } = resolve(req));
-            } catch (error) {
-                if (error.statusCode === 400) return res.status(400).json({ error: error.message });
-                throw error;
-            }
-
-            try {
-                const result = await getProductsUseCase.execute({
+        products(req, res) {
+            return respondCached(req, res, {
+                endpoint: 'products',
+                action: ({ parsed, window }) => getProductsUseCase.execute({
                     from: window.from,
                     to: window.to,
                     limit: parsed.limit,
                     lowStockThreshold: parsed.lowStockThreshold,
-                });
-                res.json(result);
-            } catch (error) {
-                logger.error('[ANALYTICS_PRODUCTS_ERROR]', { errorMessage: error.message });
-                const statusCode = error.statusCode || 500;
-                const message = error.isOperational ? error.message : 'Failed to build product analytics';
-                res.status(statusCode).json({ error: message });
-            }
+                }),
+                logEvent: '[ANALYTICS_PRODUCTS_ERROR]',
+                fallbackMessage: 'Failed to build product analytics',
+            });
         },
 
-        async refunds(req, res) {
-            let window;
-            try {
-                ({ window } = resolve(req));
-            } catch (error) {
-                if (error.statusCode === 400) return res.status(400).json({ error: error.message });
-                throw error;
-            }
-
-            try {
-                const result = await getRefundsUseCase.execute({ from: window.from, to: window.to });
-                res.json(result);
-            } catch (error) {
-                logger.error('[ANALYTICS_REFUNDS_ERROR]', { errorMessage: error.message });
-                const statusCode = error.statusCode || 500;
-                const message = error.isOperational ? error.message : 'Failed to build refund analytics';
-                res.status(statusCode).json({ error: message });
-            }
+        refunds(req, res) {
+            return respondCached(req, res, {
+                endpoint: 'refunds',
+                action: ({ window }) => getRefundsUseCase.execute({ from: window.from, to: window.to }),
+                logEvent: '[ANALYTICS_REFUNDS_ERROR]',
+                fallbackMessage: 'Failed to build refund analytics',
+            });
         },
     };
 }
 
-export { createAnalyticsController };
+export { createAnalyticsController, buildCacheKey };

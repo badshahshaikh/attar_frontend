@@ -74,6 +74,19 @@ test('order counts: pending is paid-only and awaiting payment is unpaid non-canc
     assert.ok(/SUM\(total\) FILTER/.test(sql), 'awaitingPaymentAmount sums total');
 });
 
+test('summary metrics combine counts, revenue, refunds and new customers in one query', async () => {
+    const { repository, queries } = build();
+    await repository.getSummaryMetrics(FROM, TO);
+
+    assert.equal(queries.length, 1, 'summary uses one round trip');
+    const { sql } = queries[0];
+    assert.ok(/COUNT\(\*\) FILTER/.test(sql), 'order counts are filtered aggregates');
+    assert.ok(/gross_revenue/.test(sql) && /qualifying_orders/.test(sql), 'revenue metrics included');
+    assert.ok(/refunded_at >= \$1/.test(sql), 'refunds included');
+    assert.ok(/role = 'customer'/.test(sql), 'new customer count included');
+    assert.ok(/payment_status = 'paid' AND status <> 'cancelled'/.test(sql), 'same qualifying rule');
+});
+
 test('refunds aggregate by refunded_at in the window', async () => {
     const { repository, queries } = build();
     await repository.getRefunds(FROM, TO);

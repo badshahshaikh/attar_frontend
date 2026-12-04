@@ -243,6 +243,78 @@ describe('Products admin page — bulk delete confirmation', () => {
     });
 });
 
+describe('Products admin page — DataTable migration', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        productService.fetchProducts.mockResolvedValue(pagePayload);
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    it('renders the catalog in the shared table with the original columns', async () => {
+        renderPage();
+        await screen.findByText('Oud Royale');
+
+        expect(screen.getByRole('columnheader', { name: 'Product' })).toBeInTheDocument();
+        expect(screen.getByRole('columnheader', { name: 'Brand' })).toBeInTheDocument();
+        expect(screen.getByRole('columnheader', { name: 'Category' })).toBeInTheDocument();
+        expect(screen.getByRole('columnheader', { name: 'Price' })).toBeInTheDocument();
+        expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
+        expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeInTheDocument();
+        expect(screen.getByRole('table', { name: 'Products' })).toBeInTheDocument();
+    });
+
+    it('formats prices in rupees and shows the stock status token', async () => {
+        renderPage();
+        await screen.findByText('Oud Royale');
+
+        expect(screen.getAllByText('₹999')).toHaveLength(3);
+        const status = screen.getAllByText('In stock')[0];
+        expect(status).toHaveClass('status', 'status-good');
+    });
+
+    it('marks out-of-stock products without the success token', async () => {
+        productService.fetchProducts.mockResolvedValue({
+            products: [{ ...makeProduct(4, 'Sold Out'), inStock: false, stockQuantity: 0 }],
+            pagination: { page: 1, limit: 10, totalProducts: 1, totalPages: 1, hasNextPage: false, hasPreviousPage: false },
+        });
+        renderPage();
+        await screen.findByText('Sold Out');
+
+        expect(screen.getByText('Out of stock')).toHaveClass('status');
+        expect(screen.getByText('Out of stock')).not.toHaveClass('status-good');
+    });
+
+    it('shows a table-level error when the catalog cannot load', async () => {
+        productService.fetchProducts.mockRejectedValue(
+            Object.assign(new Error('nope'), { status: 500 })
+        );
+        renderPage();
+
+        expect(await screen.findByText('Unable to load data')).toBeInTheDocument();
+        expect(screen.getByText('Unable to load products.')).toBeInTheDocument();
+    });
+
+    it('keeps the table visible when a delete action fails', async () => {
+        productService.deleteProducts.mockRejectedValue(
+            Object.assign(new Error('Failed to delete products.'), { status: 500 })
+        );
+        renderPage();
+        await screen.findByText('Oud Royale');
+
+        fireEvent.click(rowCheckbox('Oud Royale'));
+        fireEvent.click(screen.getByRole('button', { name: 'Delete Selected' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Confirm Delete' }));
+
+        expect(await screen.findByText('Failed to delete products.')).toBeInTheDocument();
+        // A bulk-delete failure must not replace the catalog with a load error.
+        expect(screen.getByText('Oud Royale')).toBeInTheDocument();
+        expect(screen.queryByText('Unable to load data')).not.toBeInTheDocument();
+    });
+});
+
 describe('Products admin page — existing behaviour preserved', () => {
     beforeEach(() => {
         vi.clearAllMocks();

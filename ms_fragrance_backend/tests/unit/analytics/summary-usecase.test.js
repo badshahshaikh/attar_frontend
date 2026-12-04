@@ -55,6 +55,42 @@ test('summary computes net revenue, AOV and catalog totals', async () => {
     assert.equal(result.change, undefined, 'no change block when compare=false');
 });
 
+test('summary uses the single merged metrics query when the repository provides it', async () => {
+    let mergedCalls = 0;
+    const useCase = new GetSummaryUseCase({
+        getSummaryMetrics: async () => {
+            mergedCalls += 1;
+            return {
+                orderCounts: {
+                    totalOrders: 3,
+                    pendingOrders: 1,
+                    awaitingPaymentOrders: 0,
+                    awaitingPaymentAmount: 0,
+                    shippedOrders: 0,
+                    completedOrders: 2,
+                    cancelledOrders: 0,
+                },
+                revenueMetrics: { grossRevenue: 1000, qualifyingOrders: 2, itemsSold: 2 },
+                refundsTotal: 100,
+                newCustomers: 4,
+            };
+        },
+        getOrderCounts: async () => { throw new Error('should not be called'); },
+        getRevenueMetrics: async () => { throw new Error('should not be called'); },
+        getRefundsTotal: async () => { throw new Error('should not be called'); },
+        getNewCustomers: async () => { throw new Error('should not be called'); },
+        getCatalogCounts: async () => ({ customers: 10, products: 5 }),
+    });
+
+    const result = await useCase.execute({ ...WINDOW, compare: false });
+
+    assert.equal(mergedCalls, 1);
+    assert.equal(result.current.totalOrders, 3);
+    assert.equal(result.current.netRevenue, 900);
+    assert.equal(result.current.newCustomers, 4);
+    assert.equal(result.current.customers, 10);
+});
+
 test('unpaid placed orders appear in awaitingPayment but NOT in pendingOrders, revenue or items sold', async () => {
     // 45 total: 3 cancelled + 5 unpaid-pending + 37 qualifying paid.
     // pendingOrders counts only PAID awaiting-fulfilment orders (0 here).

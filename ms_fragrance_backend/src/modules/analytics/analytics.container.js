@@ -1,6 +1,8 @@
 import { createAnalyticsRepository } from './analytics.repository.js';
 import { createAnalyticsController } from './analytics.controller.js';
+import { createAnalyticsCache } from './analytics.cache.js';
 import { createAnalyticsRouter } from './analytics.routes.js';
+import { config } from '../../config/env.js';
 import GetSummaryUseCase from './application/use-cases/GetSummaryUseCase.js';
 import GetRevenueUseCase from './application/use-cases/GetRevenueUseCase.js';
 import GetOrderStatusUseCase from './application/use-cases/GetOrderStatusUseCase.js';
@@ -20,6 +22,9 @@ function createAnalyticsContainer(dependencies = {}) {
     const query = dependencies.query || database.query;
 
     const analyticsRepository = createAnalyticsRepository({ query });
+    const analyticsCache = dependencies.analyticsCache || createAnalyticsCache({
+        ttlSeconds: config.analytics.cacheTtlSeconds,
+    });
 
     const getSummaryUseCase = new GetSummaryUseCase(analyticsRepository);
     const getRevenueUseCase = new GetRevenueUseCase(analyticsRepository);
@@ -35,6 +40,7 @@ function createAnalyticsContainer(dependencies = {}) {
         getCustomersUseCase,
         getProductsUseCase,
         getRefundsUseCase,
+        cache: analyticsCache,
     });
 
     const analyticsRouter = createAnalyticsRouter(analyticsController);
@@ -48,6 +54,7 @@ function createAnalyticsContainer(dependencies = {}) {
         getCustomersUseCase,
         getProductsUseCase,
         getRefundsUseCase,
+        analyticsCache,
     });
 }
 

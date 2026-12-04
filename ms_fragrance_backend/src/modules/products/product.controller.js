@@ -212,6 +212,9 @@ function createProductController({
                 return res.status(200).json(result);
             } catch (error) {
                 logger.error('[BULK_UPSERT_ERROR]', { errorMessage: error.message });
+                if (error.code === 'DATABASE_UNAVAILABLE') {
+                    return res.status(503).json({ error: error.message });
+                }
                 return res.status(500).json({ error: 'Failed to save products. No database changes were made.' });
             }
         },

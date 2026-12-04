@@ -1,4 +1,5 @@
 import { logger } from '../../../../shared/logging/logger.js';
+import { runWithConcurrency } from '../../../../shared/concurrency/run-with-concurrency.js';
 
 /**
  * GetSummaryUseCase — Compose the dashboard summary cards for a window and,
@@ -34,12 +35,27 @@ class GetSummaryUseCase {
     }
 
     async buildWindow(from, to) {
-        const [counts, revenue, refunds, newCustomers] = await Promise.all([
-            this.analyticsRepository.getOrderCounts(from, to),
-            this.analyticsRepository.getRevenueMetrics(from, to),
-            this.analyticsRepository.getRefundsTotal(from, to),
-            this.analyticsRepository.getNewCustomers(from, to),
-        ]);
+        let counts;
+        let revenue;
+        let refunds;
+        let newCustomers;
+
+        if (typeof this.analyticsRepository.getSummaryMetrics === 'function') {
+            // Production path: all window metrics in one aggregate query.
+            const metrics = await this.analyticsRepository.getSummaryMetrics(from, to);
+            counts = metrics.orderCounts;
+            revenue = metrics.revenueMetrics;
+            refunds = metrics.refundsTotal;
+            newCustomers = metrics.newCustomers;
+        } else {
+            // Compatibility path for lightweight repository doubles.
+            [counts, revenue, refunds, newCustomers] = await runWithConcurrency([
+                () => this.analyticsRepository.getOrderCounts(from, to),
+                () => this.analyticsRepository.getRevenueMetrics(from, to),
+                () => this.analyticsRepository.getRefundsTotal(from, to),
+                () => this.analyticsRepository.getNewCustomers(from, to),
+            ], 2);
+        }
 
         const netRevenue = round2(revenue.grossRevenue - refunds);
         const averageOrderValue =
@@ -68,10 +84,10 @@ class GetSummaryUseCase {
 
     async execute({ from, to, previousFrom, previousTo, compare }) {
         try {
-            const [current, catalog] = await Promise.all([
-                this.buildWindow(from, to),
-                this.analyticsRepository.getCatalogCounts(),
-            ]);
+            const [current, catalog] = await runWithConcurrency([
+                () => this.buildWindow(from, to),
+                () => this.analyticsRepository.getCatalogCounts(),
+            ], 2);
 
             const result = {
                 range: { from: from.toISOString(), to: to.toISOString(), tz: 'Asia/Kolkata' },
