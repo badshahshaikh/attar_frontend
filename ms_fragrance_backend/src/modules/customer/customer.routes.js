@@ -9,12 +9,14 @@ const guestOrderLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 20,
     message: { success: false, message: 'Too many orders placed, please try again later' },
+    validate: { forwardedHeader: false },
 });
 
 const paymentLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 30,
     message: { success: false, message: 'Too many payment requests, please try again later' },
+    validate: { forwardedHeader: false },
 });
 
 function createCustomerRouter(controller) {

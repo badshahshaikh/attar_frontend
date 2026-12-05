@@ -7,12 +7,17 @@ const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 10,
     message: { success: false, message: 'Too many login attempts, please try again later' },
+    // trust proxy is set to 1 in app.js, so req.ip reflects the real visitor.
+    // Disable only the Forwarded-header validation (not X-Forwarded-For) because
+    // Vercel may send a Forwarded header we do not rely on for keying.
+    validate: { forwardedHeader: false },
 });
 
 const registerLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 5,
     message: { success: false, message: 'Too many registration attempts, please try again later' },
+    validate: { forwardedHeader: false },
 });
 
 function createAuthRouter(controller) {

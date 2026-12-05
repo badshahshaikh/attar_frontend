@@ -20,6 +20,7 @@ function errorHandler(error, req, res, next) { // eslint-disable-line no-unused-
         path: req.originalUrl,
         errorCode: error.code || null,
         errorMessage: error.message,
+        stack: error.stack || null,
     });
     return res.status(500).json({ error: 'Internal server error' });
 }
