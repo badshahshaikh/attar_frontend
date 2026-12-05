@@ -13,6 +13,7 @@ import { createPaymentWebhookRouter } from './modules/customer/payment-webhook.r
 import { checkDatabaseConnection } from './shared/database/index.js';
 
 const app = express();
+if (process.env.VERCEL || process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
 const { productRouter, catalogRouter, authRouter, settingsRouter, seoRouter, customerRouter, usersRouter, ordersRouter, returnsRouter, analyticsRouter } = createContainer();
 const uploadDir = config.uploads.directory;
 
