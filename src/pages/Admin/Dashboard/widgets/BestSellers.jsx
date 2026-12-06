@@ -1,5 +1,4 @@
 import React from 'react';
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 import DashboardCard, { CardSkeleton, CardError, CardEmpty, SrTable } from '../DashboardCard';
 import { hasRows, formatCurrency } from '../analyticsMappers';
 
@@ -9,28 +8,28 @@ export default function BestSellers({ resource }) {
     const best = (data?.best || []).slice(0, 5);
 
     return (
-        <DashboardCard title="Best-selling products" subtitle="Top products by units sold in the period.">
+        <DashboardCard title="Top products" subtitle="Top 5 products by units sold in the period.">
             {loading ? <CardSkeleton /> : null}
             {!loading && error ? <CardError message={error} onRetry={retry} /> : null}
             {!loading && !error && !hasRows(best) ? <CardEmpty /> : null}
             {!loading && !error && hasRows(best) ? (
                 <>
-                    <div className="dash-chart" role="img" aria-label={`Top ${best.length} products by quantity sold.`}>
-                        <ResponsiveContainer width="100%" height={Math.max(160, best.length * 34)}>
-                            <BarChart data={best} layout="vertical" margin={{ top: 4, right: 8, left: 4, bottom: 0 }}>
-                                <CartesianGrid stroke="var(--color-border)" strokeDasharray="2 4" horizontal={false} />
-                                <XAxis type="number" tick={{ fontSize: 12, fill: 'var(--color-text-secondary)' }} tickLine={false} axisLine={false} allowDecimals={false} />
-                                <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 12, fill: 'var(--color-text-secondary)' }} tickLine={false} axisLine={false} />
-                                <Tooltip
-                                    formatter={(value, name) => (name === 'Revenue' ? formatCurrency(value) : value)}
-                                    contentStyle={{ fontSize: 12, borderRadius: 6, borderColor: 'var(--color-border)' }}
-                                />
-                                <Bar dataKey="quantity" name="Units" fill="var(--admin-accent)" radius={[0, 3, 3, 0]} maxBarSize={22} isAnimationActive={false} />
-                            </BarChart>
-                        </ResponsiveContainer>
+                    <div className="dash-scroll-wrap">
+                        <div className="dash-list-scroll">
+                            <ol className="dash-rank" aria-label="Top products by units sold in the period">
+                                {best.map((product, index) => (
+                                    <li key={product.productId ?? product.name}>
+                                        <span className="dash-rank__pos">{index + 1}</span>
+                                        <span className="dash-rank__name">{product.name}</span>
+                                        <span className="dash-rank__orders">{formatCurrency(product.revenue)}</span>
+                                        <span className="dash-pill dash-pill--accent">{product.quantity} units</span>
+                                    </li>
+                                ))}
+                            </ol>
+                        </div>
                     </div>
                     <SrTable
-                        caption="Best-selling products"
+                        caption="Top products"
                         columns={[
                             { key: 'name', label: 'Product' },
                             { key: 'quantity', label: 'Units' },

@@ -9,7 +9,11 @@ export default function CustomerGrowth({ resource }) {
     const growth = data?.growth || [];
 
     return (
-        <DashboardCard title="New customers (registrations)" subtitle="Customer accounts created in the period.">
+        <DashboardCard
+            title="New customers (registrations)"
+            subtitle="Customer accounts created in the period."
+            className="dash-card--chart"
+        >
             <div className="dash-mini-stats">
                 <div><span>New</span><strong>{data?.new ?? '-'}</strong></div>
                 <div><span>First-time buyers</span><strong>{data?.firstTimeBuyers ?? '-'}</strong></div>
@@ -21,12 +25,12 @@ export default function CustomerGrowth({ resource }) {
             {!loading && !error && hasSeriesData(growth, ['new']) ? (
                 <>
                     <div className="dash-chart" role="img" aria-label={`New customer registrations across ${growth.length} time buckets.`}>
-                        <ResponsiveContainer width="100%" height={220}>
+                        <ResponsiveContainer width="100%" height={200}>
                             <BarChart data={growth} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                                 <CartesianGrid stroke="var(--color-border)" strokeDasharray="2 4" vertical={false} />
                                 <XAxis dataKey="date" tick={{ fontSize: 12, fill: 'var(--color-text-secondary)' }} tickLine={false} axisLine={{ stroke: 'var(--color-border)' }} minTickGap={16} />
                                 <YAxis tick={{ fontSize: 12, fill: 'var(--color-text-secondary)' }} tickLine={false} axisLine={false} width={32} allowDecimals={false} />
-                                <Tooltip contentStyle={{ fontSize: 12, borderRadius: 6, borderColor: 'var(--color-border)' }} />
+                                <Tooltip contentStyle={{ fontSize: 13, borderRadius: 6, borderColor: 'var(--color-border)' }} />
                                 <Bar dataKey="new" name="New customers" fill="var(--admin-accent)" radius={[3, 3, 0, 0]} maxBarSize={28} isAnimationActive={false} />
                             </BarChart>
                         </ResponsiveContainer>
