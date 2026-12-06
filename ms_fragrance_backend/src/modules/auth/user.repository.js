@@ -12,6 +12,15 @@ function createUserRepository({ query }) {
             return result.rows[0] || null;
         },
 
+        async findByPhone(phone) {
+            const digits = String(phone || '').replace(/\D/g, '');
+            const national = digits.length === 12 && digits.startsWith('91')
+                ? digits.slice(2)
+                : digits;
+            const result = await query('SELECT * FROM users WHERE phone = $1', [national]);
+            return result.rows[0] || null;
+        },
+
         // role is hard-coded: it is never read from request input.
         async createCustomer({ fullName, email, passwordHash, phone }) {
             const result = await query(
