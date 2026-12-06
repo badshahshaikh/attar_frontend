@@ -1,16 +1,22 @@
 import React from 'react';
+import { Inbox } from 'lucide-react';
 import { friendlyAnalyticsError } from './analyticsMappers';
 
 /**
  * DashboardCard — Shared card shell: title, one-line subtitle, and body.
  * Reuses the warm admin card styling from the summary cards.
  */
-export default function DashboardCard({ title, subtitle, children, className = '' }) {
+export default function DashboardCard({ title, subtitle, action, children, className = '' }) {
     return (
         <section className={`dash-card ${className}`.trim()}>
             <header className="dash-card__head">
-                <h3 className="dash-card__title">{title}</h3>
-                {subtitle ? <p className="dash-card__subtitle">{subtitle}</p> : null}
+                <div className="dash-card__head-row">
+                    <div className="dash-card__head-copy">
+                        <h3 className="dash-card__title">{title}</h3>
+                        {subtitle ? <p className="dash-card__subtitle">{subtitle}</p> : null}
+                    </div>
+                    {action ? <div className="dash-card__action">{action}</div> : null}
+                </div>
             </header>
             <div className="dash-card__body">{children}</div>
         </section>
@@ -38,8 +44,19 @@ export function CardError({ message, onRetry }) {
     );
 }
 
-export function CardEmpty({ label = 'No data for this period' }) {
-    return <div className="dash-state dash-state--empty">{label}</div>;
+export function CardEmpty({
+    label = 'No data for this period',
+    hint = 'Try a different period or date range.',
+}) {
+    return (
+        <div className="dash-state dash-state--empty">
+            <span className="dash-state__icon" aria-hidden="true">
+                <Inbox size={20} strokeWidth={1.6} />
+            </span>
+            <p className="dash-state__title">{label}</p>
+            <p className="dash-state__hint">{hint}</p>
+        </div>
+    );
 }
 
 /**

@@ -14,16 +14,20 @@ export default function TopCustomers({ resource }) {
             {!loading && !error && !hasRows(top) ? <CardEmpty /> : null}
             {!loading && !error && hasRows(top) ? (
                 <>
-                    <ol className="dash-rank">
-                        {top.map((customer, index) => (
-                            <li key={customer.customerId}>
-                                <span className="dash-rank__pos">{index + 1}</span>
-                                <span className="dash-rank__name">{customer.name}</span>
-                                <span className="dash-rank__orders">{customer.orders} orders</span>
-                                <strong className="dash-rank__revenue">{formatCurrency(customer.revenue)}</strong>
-                            </li>
-                        ))}
-                    </ol>
+                    <div className="dash-scroll-wrap">
+                        <div className="dash-list-scroll">
+                            <ol className="dash-rank" aria-label="Top customers ranked by revenue in the period">
+                                {top.map((customer, index) => (
+                                    <li key={customer.customerId}>
+                                        <span className="dash-rank__pos">{index + 1}</span>
+                                        <span className="dash-rank__name">{customer.name}</span>
+                                        <strong className="dash-rank__revenue">{formatCurrency(customer.revenue)}</strong>
+                                        <span className="dash-pill">{customer.orders} orders</span>
+                                    </li>
+                                ))}
+                            </ol>
+                        </div>
+                    </div>
                     <SrTable
                         caption="Top customers"
                         columns={[

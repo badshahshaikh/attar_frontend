@@ -10,6 +10,9 @@ function createUsersRouter(controller) {
     // Admin-only: list registered customers
     router.get('/', authenticate, requireAdmin, asyncHandler(controller.list));
 
+    // Admin-only: create a new customer
+    router.post('/', authenticate, requireAdmin, asyncHandler(controller.create));
+
     return router;
 }
 

@@ -1,6 +1,7 @@
 import { createUsersRouter } from './users.routes.js';
 import { createUsersController } from './users.controller.js';
 import GetCustomersUseCase from './application/use-cases/GetCustomersUseCase.js';
+import CreateCustomerUseCase from './application/use-cases/CreateCustomerUseCase.js';
 
 /**
  * UsersContainer - Dependency injection container for the registered users
@@ -12,7 +13,7 @@ import GetCustomersUseCase from './application/use-cases/GetCustomersUseCase.js'
  * Dependency flow:
  * UserRepository (existing)
  *   ↓
- * GetCustomersUseCase
+ * GetCustomersUseCase + CreateCustomerUseCase
  *   ↓
  * UsersController
  *   ↓
@@ -23,15 +24,20 @@ function createUsersContainer(dependencies = {}) {
 
     // Application layer (use cases)
     const getCustomersUseCase = new GetCustomersUseCase(userRepository);
+    const createCustomerUseCase = new CreateCustomerUseCase(userRepository);
 
     // Presentation layer
-    const usersController = createUsersController({ getCustomersUseCase });
+    const usersController = createUsersController({
+        getCustomersUseCase,
+        createCustomerUseCase
+    });
 
     const usersRouter = createUsersRouter(usersController);
 
     return Object.freeze({
         usersRouter,
-        getCustomersUseCase
+        getCustomersUseCase,
+        createCustomerUseCase
     });
 }
 

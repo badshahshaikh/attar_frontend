@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import PageHeader from '../../components/admin/PageHeader';
 import DataTable from '../../components/admin/DataTable/DataTable';
-import { fetchCustomers } from '../../services/adminUserService';
+import CustomerForm from '../../components/admin/CustomerForm';
+import { fetchCustomers, createCustomer } from '../../services/adminUserService';
 
 const formatDate = (value) => (
     value
@@ -19,6 +20,9 @@ export default function Customers() {
     const [page, setPage] = useState(1);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [notice, setNotice] = useState('');
+    const [showCreateModal, setShowCreateModal] = useState(false);
+    const [creating, setCreating] = useState(false);
 
     const load = async () => {
         setLoading(true);
@@ -47,6 +51,37 @@ export default function Customers() {
 
     useEffect(() => { load(); }, [page, search]);
 
+    const handleCreateCustomer = async (payload) => {
+        setCreating(true);
+        setError('');
+        setNotice('');
+
+        try {
+            await createCustomer(payload);
+            setNotice('Customer created successfully.');
+            setShowCreateModal(false);
+            await load();
+        } catch (createError) {
+            setError(
+                createError.status === 401
+                    ? 'Your session has expired. Please sign in again.'
+                    : createError.status === 403
+                        ? 'You do not have permission to create customers.'
+                        : createError.status === 409
+                            ? createError.message
+                            : createError.status === 400
+                                ? createError.message
+                                : 'Failed to create customer.'
+            );
+        } finally {
+            setCreating(false);
+        }
+    };
+
+    const handleCloseModal = () => {
+        if (!creating) setShowCreateModal(false);
+    };
+
     const pagination = data.pagination || {};
 
     const columns = [
@@ -71,9 +106,19 @@ export default function Customers() {
                 eyebrow="Customers"
                 title="Registered Users"
                 subtitle={`${pagination.totalCustomers ?? data.customers.length} registered customers.`}
+                actions={
+                    <button
+                        className="btn btn-primary"
+                        type="button"
+                        onClick={() => setShowCreateModal(true)}
+                    >
+                        Add Customer
+                    </button>
+                }
             />
 
             {error && <div className="admin-alert">{error}</div>}
+            {notice && <div className="admin-alert admin-alert-success">{notice}</div>}
 
             <DataTable
                 ariaLabel="Registered customers"
@@ -120,6 +165,13 @@ export default function Customers() {
                         </button>
                     </div>
                 )}
+            />
+
+            <CustomerForm
+                isOpen={showCreateModal}
+                onClose={handleCloseModal}
+                onSubmit={handleCreateCustomer}
+                submitting={creating}
             />
         </section>
     );

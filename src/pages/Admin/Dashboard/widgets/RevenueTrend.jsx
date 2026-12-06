@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import {
     ResponsiveContainer,
     ComposedChart,
@@ -18,20 +18,24 @@ export default function RevenueTrend({ resource }) {
     const points = data?.points || [];
 
     return (
-        <DashboardCard title="Revenue and orders" subtitle="Revenue (₹) and order count over the selected period.">
-            {loading ? <CardSkeleton /> : null}
+        <DashboardCard
+            title="Revenue and orders"
+            subtitle="Revenue and order count over the selected period."
+            className="dash-card--chart"
+        >
+            {loading ? <CardSkeleton rows={5} /> : null}
             {!loading && error ? <CardError message={error} onRetry={retry} /> : null}
             {!loading && !error && !hasSeriesData(points) ? <CardEmpty /> : null}
             {!loading && !error && hasSeriesData(points) ? (
                 <>
                     <div
-                        className="dash-chart"
+                        className="dash-chart dash-chart--trend"
                         role="img"
                         aria-label={`Revenue and orders trend across ${points.length} time buckets. Revenue ranges up to ${formatCurrency(
                             Math.max(...points.map((p) => Number(p.revenue) || 0))
                         )}.`}
                     >
-                        <ResponsiveContainer width="100%" height={260}>
+                        <ResponsiveContainer width="100%" height={300}>
                             <ComposedChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                                 <CartesianGrid stroke="var(--color-border)" strokeDasharray="2 4" vertical={false} />
                                 <XAxis dataKey="date" tick={{ fontSize: 12, fill: 'var(--color-text-secondary)' }} tickLine={false} axisLine={{ stroke: 'var(--color-border)' }} minTickGap={16} />
@@ -40,7 +44,7 @@ export default function RevenueTrend({ resource }) {
                                 <Tooltip
                                     formatter={(value, name) => (name === 'Revenue' ? formatCurrency(value) : value)}
                                     labelFormatter={(label) => `Date: ${label}`}
-                                    contentStyle={{ fontSize: 12, borderRadius: 6, borderColor: 'var(--color-border)' }}
+                                    contentStyle={{ fontSize: 13, borderRadius: 6, borderColor: 'var(--color-border)' }}
                                 />
                                 <Area yAxisId="left" type="monotone" dataKey="revenue" name="Revenue" stroke="var(--admin-accent)" fill="var(--admin-accent)" fillOpacity={0.12} strokeWidth={2} dot={{ r: 2 }} activeDot={{ r: 4 }} isAnimationActive={false} />
                                 <Line yAxisId="right" type="monotone" dataKey="orders" name="Orders" stroke="var(--color-text-secondary)" strokeWidth={2} dot={{ r: 2 }} isAnimationActive={false} />

@@ -30,3 +30,17 @@ export async function fetchCustomers({ page = 1, limit = 10, search = '' } = {})
 
     return parseResponse(response);
 }
+
+/**
+ * Create a new customer (admin only).
+ */
+export async function createCustomer(payload) {
+    const response = await fetch(`${API_URL}/api/users`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(payload),
+    });
+
+    return parseResponse(response);
+}
