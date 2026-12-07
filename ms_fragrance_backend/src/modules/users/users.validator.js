@@ -16,6 +16,11 @@ function requireEmail(value) {
     return email;
 }
 
+function optionalEmail(value) {
+    if (value === undefined || value === null || String(value).trim() === '') return null;
+    return requireEmail(value);
+}
+
 function requirePhone(value) {
     const digits = String(requireText(value, 'Phone number')).replace(/\D/g, '');
 
@@ -56,23 +61,81 @@ function requireFullName(value) {
     return fullName;
 }
 
-export function validateCreateCustomer(body) {
-    const fullName = requireFullName(body.fullName);
-    const email = requireEmail(body.email);
-    const phone = requirePhone(body.phone);
-    const password = requirePasswordOptional(body.password);
+function optionalText(value, label, maxLength) {
+    const text = value === undefined || value === null ? '' : String(value).trim();
+    if (text.length > maxLength) throw new ValidationError(`${label} is too long`);
+    return text || null;
+}
 
-    if (body.confirmPassword !== undefined && body.confirmPassword !== body.password) {
-        throw new ValidationError('Passwords do not match');
+function validateAddress(value, label) {
+    if (!value || typeof value !== 'object') return null;
+    const address = {
+        fullName: optionalText(value.fullName, `${label} name`, MAX_FULL_NAME_LENGTH),
+        phone: value.phone ? requirePhone(value.phone) : null,
+        line1: optionalText(value.line1, `${label} address`, 240),
+        line2: optionalText(value.line2, `${label} address`, 240),
+        city: optionalText(value.city, `${label} city`, 100),
+        state: optionalText(value.state, `${label} state`, 100),
+        postalCode: optionalText(value.postalCode, `${label} postal code`, 10),
+        country: optionalText(value.country, `${label} country`, 50) || 'India'
+    };
+    const hasAddress = Object.entries(address).some(([key, field]) => key !== 'country' && Boolean(field));
+    if (!hasAddress) return null;
+    if (!address.line1 || !address.city || !address.state || !address.postalCode) {
+        throw new ValidationError(`${label} address requires street, city, state and postal code`);
+    }
+    return address;
+}
+
+function validateCustomerFields(body, { creating = false } = {}) {
+    const fullName = requireFullName(body.fullName);
+    const email = optionalEmail(body.email);
+    const phone = requirePhone(body.phone);
+    const alternatePhone = body.alternatePhone ? requirePhone(body.alternatePhone) : null;
+    const notes = optionalText(body.notes, 'Customer notes', 2000);
+    const status = body.status || 'active';
+    if (!['active', 'inactive'].includes(status)) {
+        throw new ValidationError('Customer status must be active or inactive');
     }
 
-    return { fullName, email, phone, password };
+    return {
+        fullName,
+        email,
+        phone,
+        alternatePhone,
+        notes,
+        status,
+        billingAddress: validateAddress(body.billingAddress, 'Billing'),
+        shippingAddress: validateAddress(body.shippingAddress, 'Shipping'),
+        ...(creating ? { password: requirePasswordOptional(body.password) } : {})
+    };
+}
+
+export function validateCreateCustomer(body) {
+    const customer = validateCustomerFields(body, { creating: true });
+    if (body.confirmPassword !== undefined && body.password && body.confirmPassword !== body.password) {
+        throw new ValidationError('Passwords do not match');
+    }
+    return customer;
+}
+
+export function validateUpdateCustomer(body) {
+    return validateCustomerFields(body);
 }
 
 export function validateCustomerListQuery(query) {
     const page = Math.max(1, parseInt(query.page) || 1);
     const limit = Math.min(100, Math.max(1, parseInt(query.limit) || 50));
     const search = typeof query.search === 'string' ? query.search.trim() : '';
+    const status = ['active', 'inactive'].includes(query.status) ? query.status : '';
+    const sortBy = query.sortBy === 'name' ? 'name' : 'createdAt';
+    const sortDirection = query.sortDirection === 'asc' ? 'asc' : 'desc';
 
-    return { page, limit, search };
+    return { page, limit, search, status, sortBy, sortDirection };
+}
+
+export function validateCustomerOrdersQuery(query) {
+    const page = Math.max(1, parseInt(query.page) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(query.limit) || 50));
+    return { page, limit };
 }

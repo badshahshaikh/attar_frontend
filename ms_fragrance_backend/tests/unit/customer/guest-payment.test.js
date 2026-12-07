@@ -4,7 +4,10 @@ import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 
 import { config } from '../../../src/config/env.js';
-import { optionalCustomerAuth } from '../../../src/shared/middleware/authenticate.js';
+import { createCustomerAuthMiddleware } from '../../../src/shared/middleware/authenticate.js';
+const { optionalCustomerAuth } = createCustomerAuthMiddleware({
+    checkActiveCustomer: async () => true
+});
 import { createCustomerOrderRepository } from '../../../src/modules/customer/customer-order.repository.js';
 import { createCustomerService } from '../../../src/modules/customer/customer.service.js';
 import { createCustomerController } from '../../../src/modules/customer/customer.controller.js';
@@ -29,7 +32,7 @@ function createMockRes() {
 
 // ── 1. optionalCustomerAuth Middleware ───────────────────────────────────────
 test('optionalCustomerAuth middleware behavior', async (t) => {
-    await t.test('populates req.customer when valid customer cookie is present', () => {
+    await t.test('populates req.customer when valid customer cookie is present', async () => {
         const token = jwt.sign({ id: 42, role: 'customer' }, JWT_SECRET);
         const req = {
             cookies: { [config.auth.customerCookie.name]: token },
@@ -38,7 +41,7 @@ test('optionalCustomerAuth middleware behavior', async (t) => {
         const res = createMockRes();
         let nextCalled = false;
 
-        optionalCustomerAuth(req, res, () => {
+        await optionalCustomerAuth(req, res, () => {
             nextCalled = true;
         });
 
@@ -57,22 +60,22 @@ test('optionalCustomerAuth middleware behavior', async (t) => {
         const res = createMockRes();
         let nextCalled = false;
 
-        optionalCustomerAuth(req, res, () => {
+        return optionalCustomerAuth(req, res, () => {
             nextCalled = true;
+        }).then(() => {
+            assert.equal(nextCalled, true);
+            assert.ok(req.customer);
+            assert.equal(req.customer.id, 99);
+            assert.equal(req.customer.role, 'customer');
         });
-
-        assert.equal(nextCalled, true);
-        assert.ok(req.customer);
-        assert.equal(req.customer.id, 99);
-        assert.equal(req.customer.role, 'customer');
     });
 
-    await t.test('sets req.customer to null when no credentials present without throwing 401', () => {
+    await t.test('sets req.customer to null when no credentials present without throwing 401', async () => {
         const req = { cookies: {}, headers: {} };
         const res = createMockRes();
         let nextCalled = false;
 
-        optionalCustomerAuth(req, res, () => {
+        await optionalCustomerAuth(req, res, () => {
             nextCalled = true;
         });
 
@@ -81,7 +84,7 @@ test('optionalCustomerAuth middleware behavior', async (t) => {
         assert.equal(res.statusCode, 200);
     });
 
-    await t.test('sets req.customer to null when token is invalid or expired without throwing 401', () => {
+    await t.test('sets req.customer to null when token is invalid or expired without throwing 401', async () => {
         const req = {
             cookies: { [config.auth.customerCookie.name]: 'corrupted-jwt-token' },
             headers: {},
@@ -89,7 +92,7 @@ test('optionalCustomerAuth middleware behavior', async (t) => {
         const res = createMockRes();
         let nextCalled = false;
 
-        optionalCustomerAuth(req, res, () => {
+        await optionalCustomerAuth(req, res, () => {
             nextCalled = true;
         });
 
@@ -98,7 +101,7 @@ test('optionalCustomerAuth middleware behavior', async (t) => {
         assert.equal(res.statusCode, 200);
     });
 
-    await t.test('sets req.customer to null when token role is not customer', () => {
+    await t.test('sets req.customer to null when token role is not customer', async () => {
         const token = jwt.sign({ id: 1, role: 'admin' }, JWT_SECRET);
         const req = {
             cookies: { [config.auth.customerCookie.name]: token },
@@ -107,10 +110,25 @@ test('optionalCustomerAuth middleware behavior', async (t) => {
         const res = createMockRes();
         let nextCalled = false;
 
-        optionalCustomerAuth(req, res, () => {
+        await optionalCustomerAuth(req, res, () => {
             nextCalled = true;
         });
 
+        assert.equal(nextCalled, true);
+        assert.equal(req.customer, null);
+    });
+
+    await t.test('does not authenticate an inactive customer for optional routes', async () => {
+        const token = jwt.sign({ id: 8, role: 'customer' }, JWT_SECRET);
+        const req = {
+            cookies: { [config.auth.customerCookie.name]: token },
+            headers: {},
+        };
+        const res = createMockRes();
+        const middleware = createCustomerAuthMiddleware({ checkActiveCustomer: async () => false });
+        let nextCalled = false;
+
+        await middleware.optionalCustomerAuth(req, res, () => { nextCalled = true; });
         assert.equal(nextCalled, true);
         assert.equal(req.customer, null);
     });

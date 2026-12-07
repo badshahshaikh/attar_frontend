@@ -1,4 +1,5 @@
 import bcrypt from 'bcrypt';
+import { randomUUID } from 'node:crypto';
 import AppError from '../../../../core/errors/AppError.js';
 import { logger } from '../../../../shared/logging/logger.js';
 import { toCustomer } from '../../user.mapper.js';
@@ -22,29 +23,29 @@ class CreateCustomerUseCase {
         this.userRepository = userRepository;
     }
 
-    async execute({ fullName, email, phone, password }) {
+    async execute(payload) {
         try {
             // Check for existing email (case-insensitive)
-            const existingByEmail = await this.userRepository.findByEmail(email);
-            if (existingByEmail) {
-                throw new AppError('A customer with this email already exists', 409, 'EMAIL_TAKEN');
+            if (payload.email) {
+                const existingByEmail = await this.userRepository.findByEmail(payload.email);
+                if (existingByEmail) {
+                    throw new AppError('A customer with this email already exists', 409, 'EMAIL_TAKEN');
+                }
             }
 
             // Check for existing phone
-            const existingByPhone = await this.userRepository.findByPhone(phone);
+            const existingByPhone = await this.userRepository.findByPhone(payload.phone);
             if (existingByPhone) {
                 throw new AppError('A customer with this phone number already exists', 409, 'PHONE_TAKEN');
             }
 
-            const passwordHash = password
-                ? await bcrypt.hash(password, BCRYPT_ROUNDS)
-                : await bcrypt.hash(crypto.randomUUID() + Date.now().toString(), BCRYPT_ROUNDS);
+            const passwordHash = payload.password
+                ? await bcrypt.hash(payload.password, BCRYPT_ROUNDS)
+                : await bcrypt.hash(randomUUID() + Date.now().toString(), BCRYPT_ROUNDS);
 
             const customer = await this.userRepository.createCustomer({
-                fullName,
-                email,
                 passwordHash,
-                phone,
+                ...payload,
             });
 
             return toCustomer(customer);
