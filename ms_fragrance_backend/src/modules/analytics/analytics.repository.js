@@ -94,6 +94,7 @@ function createAnalyticsRepository({ query }) {
                         WHERE payment_status = 'paid'
                           AND status IN ('placed','confirmed','packed')
                     )::int AS pending_orders,
+                    COUNT(*) FILTER (WHERE status IN ('confirmed','packed'))::int AS processing_orders,
                     COUNT(*) FILTER (
                         WHERE payment_status = 'unpaid' AND status <> 'cancelled'
                     )::int AS awaiting_payment_orders,
@@ -112,6 +113,7 @@ function createAnalyticsRepository({ query }) {
                 return {
                     totalOrders: toNumber(row.total_orders),
                     pendingOrders: toNumber(row.pending_orders),
+                    processingOrders: toNumber(row.processing_orders),
                     awaitingPaymentOrders: toNumber(row.awaiting_payment_orders),
                     awaitingPaymentAmount: toNumber(row.awaiting_payment_amount),
                     shippedOrders: toNumber(row.shipped_orders),
@@ -139,6 +141,7 @@ function createAnalyticsRepository({ query }) {
                         WHERE payment_status = 'paid'
                           AND status IN ('placed','confirmed','packed')
                     )::int AS pending_orders,
+                    COUNT(*) FILTER (WHERE status IN ('confirmed','packed'))::int AS processing_orders,
                     COUNT(*) FILTER (
                         WHERE payment_status = 'unpaid' AND status <> 'cancelled'
                     )::int AS awaiting_payment_orders,
@@ -171,7 +174,18 @@ function createAnalyticsRepository({ query }) {
                         FROM public.users
                         WHERE role = 'customer'
                           AND created_at >= $1 AND created_at < $2
-                    ) AS new_customers
+                    ) AS new_customers,
+                    (
+                        SELECT COUNT(DISTINCT order_id)::int
+                        FROM public.returns
+                        WHERE status IN ('received','refund_pending','refunded')
+                          AND created_at >= $1 AND created_at < $2
+                    ) AS returned_orders,
+                    (
+                        SELECT COUNT(*)::int
+                        FROM public.return_refunds
+                        WHERE refunded_at >= $1 AND refunded_at < $2
+                    ) AS refunded_returns
                 FROM public.orders
                 WHERE created_at >= $1 AND created_at < $2
             `;
@@ -182,6 +196,7 @@ function createAnalyticsRepository({ query }) {
                     orderCounts: {
                         totalOrders: toNumber(row.total_orders),
                         pendingOrders: toNumber(row.pending_orders),
+                        processingOrders: toNumber(row.processing_orders),
                         awaitingPaymentOrders: toNumber(row.awaiting_payment_orders),
                         awaitingPaymentAmount: toNumber(row.awaiting_payment_amount),
                         shippedOrders: toNumber(row.shipped_orders),
@@ -195,6 +210,8 @@ function createAnalyticsRepository({ query }) {
                     },
                     refundsTotal: toNumber(row.refunds_total),
                     newCustomers: toNumber(row.new_customers),
+                    returnedOrders: toNumber(row.returned_orders),
+                    refundedReturns: toNumber(row.refunded_returns),
                 };
             } catch (error) {
                 logger.error('[ANALYTICS_SUMMARY_METRICS_ERROR]', { errorMessage: error.message });
@@ -291,27 +308,48 @@ function createAnalyticsRepository({ query }) {
         },
 
         /**
-         * Daily qualifying revenue + order counts within the window.
-         * Bucketing to week/month/year is done in the use case so the
-         * zero-fill and bucket keys stay in one place.
+         * Daily qualifying gross revenue, refund amounts, net revenue and
+         * order counts within the window. Refunds are attributed to the IST day
+         * on which they were recorded, matching the summary's reporting rule.
          */
         async getRevenueDaily(from, to) {
             const sql = `
+                WITH sales_by_day AS (
+                    SELECT
+                        to_char(created_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS day,
+                        COALESCE(SUM(total), 0)::numeric AS gross_revenue,
+                        COUNT(*)::int AS orders
+                    FROM public.orders
+                    WHERE created_at >= $1 AND created_at < $2
+                      AND ${QUALIFYING_ORDER_SQL}
+                    GROUP BY 1
+                ),
+                refunds_by_day AS (
+                    SELECT
+                        to_char(refunded_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS day,
+                        COALESCE(SUM(amount), 0)::numeric AS refunds
+                    FROM public.return_refunds
+                    WHERE refunded_at >= $1 AND refunded_at < $2
+                    GROUP BY 1
+                )
                 SELECT
-                    to_char(created_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS day,
-                    COALESCE(SUM(total), 0)::numeric AS revenue,
-                    COUNT(*)::int AS orders
-                FROM public.orders
-                WHERE created_at >= $1 AND created_at < $2
-                  AND ${QUALIFYING_ORDER_SQL}
-                GROUP BY 1
-                ORDER BY 1
+                    COALESCE(s.day, r.day) AS day,
+                    COALESCE(s.gross_revenue, 0)::numeric AS gross_revenue,
+                    COALESCE(r.refunds, 0)::numeric AS refunds,
+                    (COALESCE(s.gross_revenue, 0) - COALESCE(r.refunds, 0))::numeric AS net_revenue,
+                    COALESCE(s.orders, 0)::int AS orders
+                FROM sales_by_day s
+                FULL OUTER JOIN refunds_by_day r ON r.day = s.day
+                ORDER BY day
             `;
             try {
                 const result = await query(sql, [from.toISOString(), to.toISOString()]);
                 return result.rows.map((row) => ({
                     day: row.day,
-                    revenue: toNumber(row.revenue),
+                    revenue: toNumber(row.gross_revenue ?? row.revenue),
+                    grossRevenue: toNumber(row.gross_revenue ?? row.revenue),
+                    refunds: toNumber(row.refunds),
+                    netRevenue: toNumber(row.net_revenue ?? row.gross_revenue ?? row.revenue),
                     orders: toNumber(row.orders),
                 }));
             } catch (error) {

@@ -18,23 +18,38 @@ class GetCustomersUseCase {
         this.analyticsRepository = analyticsRepository;
     }
 
-    async execute({ from, to, granularity, limit }) {
+    async execute({ from, to, previousFrom, previousTo, granularity, limit, compare = false }) {
         try {
             const resolvedGranularity = granularity || pickGranularity(from, to);
-            const [newCustomers, buyerStats, daily, top] = await runWithConcurrency([
+            const tasks = [
                 () => this.analyticsRepository.getNewCustomers(from, to),
                 () => this.analyticsRepository.getCustomerBuyerStats(from, to),
                 () => this.analyticsRepository.getNewCustomersDaily(from, to),
                 () => this.analyticsRepository.getTopCustomers(from, to, limit),
-            ], 2);
+            ];
+            if (compare) tasks.push(() => this.analyticsRepository.getNewCustomersDaily(previousFrom, previousTo));
+            const [newCustomers, buyerStats, daily, top, previousDaily] = await runWithConcurrency(tasks, 2);
+            const growth = aggregateDaily(daily, from, to, resolvedGranularity, 'new');
 
-            return {
+            const result = {
                 new: newCustomers,
                 firstTimeBuyers: buyerStats.firstTimeBuyers,
                 repeatBuyers: buyerStats.repeatBuyers,
-                growth: aggregateDaily(daily, from, to, resolvedGranularity, 'new'),
+                growth,
                 top,
             };
+            if (compare) {
+                const previousGrowth = aggregateDaily(previousDaily, previousFrom, previousTo, resolvedGranularity, 'new');
+                result.previousGrowth = growth.map((point, index) => ({
+                    date: point.date,
+                    new: previousGrowth[index]?.new ?? null,
+                }));
+                result.comparison = {
+                    from: previousFrom.toISOString(),
+                    to: previousTo.toISOString(),
+                };
+            }
+            return result;
         } catch (error) {
             logger.error('[ANALYTICS_CUSTOMERS_ERROR]', { errorMessage: error.message });
             throw error;

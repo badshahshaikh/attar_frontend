@@ -39,6 +39,8 @@ class GetSummaryUseCase {
         let revenue;
         let refunds;
         let newCustomers;
+        let returnedOrders = 0;
+        let refundedReturns = 0;
 
         if (typeof this.analyticsRepository.getSummaryMetrics === 'function') {
             // Production path: all window metrics in one aggregate query.
@@ -47,6 +49,8 @@ class GetSummaryUseCase {
             revenue = metrics.revenueMetrics;
             refunds = metrics.refundsTotal;
             newCustomers = metrics.newCustomers;
+            returnedOrders = metrics.returnedOrders || 0;
+            refundedReturns = metrics.refundedReturns || 0;
         } else {
             // Compatibility path for lightweight repository doubles.
             [counts, revenue, refunds, newCustomers] = await runWithConcurrency([
@@ -65,6 +69,7 @@ class GetSummaryUseCase {
             // Order counts (ALL orders)
             totalOrders: counts.totalOrders,
             pendingOrders: counts.pendingOrders,
+            processingOrders: counts.processingOrders || 0,
             awaitingPaymentOrders: counts.awaitingPaymentOrders,
             awaitingPaymentAmount: round2(counts.awaitingPaymentAmount),
             shippedOrders: counts.shippedOrders,
@@ -79,6 +84,8 @@ class GetSummaryUseCase {
             itemsSold: revenue.itemsSold,
             averageOrderValue,
             newCustomers,
+            returnedOrders,
+            refundedReturns,
         };
     }
 

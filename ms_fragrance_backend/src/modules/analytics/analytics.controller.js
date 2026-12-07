@@ -90,7 +90,10 @@ function createAnalyticsController({
                 action: ({ parsed, window }) => getRevenueUseCase.execute({
                     from: window.from,
                     to: window.to,
+                    previousFrom: window.previousFrom,
+                    previousTo: window.previousTo,
                     granularity: parsed.granularity,
+                    compare: parsed.compare,
                 }),
                 logEvent: '[ANALYTICS_REVENUE_ERROR]',
                 fallbackMessage: 'Failed to build revenue series',
@@ -112,8 +115,11 @@ function createAnalyticsController({
                 action: ({ parsed, window }) => getCustomersUseCase.execute({
                     from: window.from,
                     to: window.to,
+                    previousFrom: window.previousFrom,
+                    previousTo: window.previousTo,
                     granularity: parsed.granularity,
                     limit: parsed.limit,
+                    compare: parsed.compare,
                 }),
                 logEvent: '[ANALYTICS_CUSTOMERS_ERROR]',
                 fallbackMessage: 'Failed to build customer analytics',

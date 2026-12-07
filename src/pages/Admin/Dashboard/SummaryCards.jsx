@@ -1,5 +1,18 @@
 import React from 'react';
-import { IndianRupee, ShoppingBag, ReceiptText, Clock, Users, Package, Boxes, UserPlus } from 'lucide-react';
+import {
+    IndianRupee,
+    ShoppingBag,
+    ReceiptText,
+    Clock,
+    Users,
+    Package,
+    Boxes,
+    UserPlus,
+    Truck,
+    CheckCircle2,
+    XCircle,
+    RotateCcw,
+} from 'lucide-react';
 import { formatCurrency } from './analyticsMappers';
 import { CardError } from './DashboardCard';
 
@@ -37,6 +50,13 @@ export default function SummaryCards({ resource, compare }) {
                     'Products',
                     'Items sold',
                     'New customers',
+                    'Processing orders',
+                    'Shipped orders',
+                    'Delivered orders',
+                    'Cancelled orders',
+                    'Awaiting payment',
+                    'Returned orders',
+                    'Refunds issued',
                 ].map((label) => (
                     <div key={label} className="dash-kpi dash-kpi--skeleton">
                         <div className="dash-kpi__top">
@@ -67,6 +87,19 @@ export default function SummaryCards({ resource, compare }) {
         { label: 'Products', value: current.products, icon: Package },
         { label: 'Items sold', value: current.itemsSold, delta: change.itemsSold, icon: Boxes },
         { label: 'New customers', value: current.newCustomers, delta: change.newCustomers, icon: UserPlus },
+        { label: 'Processing orders', value: current.processingOrders, delta: change.processingOrders, icon: Clock },
+        { label: 'Shipped orders', value: current.shippedOrders, delta: change.shippedOrders, icon: Truck },
+        { label: 'Delivered orders', value: current.completedOrders, delta: change.completedOrders, icon: CheckCircle2 },
+        { label: 'Cancelled orders', value: current.cancelledOrders, delta: change.cancelledOrders, icon: XCircle },
+        { label: 'Awaiting payment', value: current.awaitingPaymentOrders, delta: change.awaitingPaymentOrders, icon: ReceiptText },
+        { label: 'Returned orders', value: current.returnedOrders, delta: change.returnedOrders, icon: RotateCcw },
+        {
+            label: 'Refunds issued',
+            value: formatCurrency(current.refunds),
+            delta: change.refunds,
+            icon: IndianRupee,
+            detail: `${current.refundedReturns ?? 0} refunds`,
+        },
     ];
 
     return (
@@ -90,6 +123,7 @@ export default function SummaryCards({ resource, compare }) {
                                 {card.value ?? '-'}
                             </span>
                         </strong>
+                        {card.detail ? <span className="dash-kpi__detail">{card.detail}</span> : null}
                         {showDelta ? (
                             <em className={`dash-delta ${card.delta < 0 ? 'dash-delta--down' : 'dash-delta--up'}`}>
                                 {card.delta > 0 ? '+' : ''}{card.delta}% vs previous
