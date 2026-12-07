@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 const textFields = [
     ['name', 'Product name', true],
     ['sku', 'SKU'],
-    ['fragranceType', 'Fragrance family', true],
+    ['fragranceType', 'Fragrance family'],
     ['longevity', 'Longevity'],
     ['description', 'Short description'],
     ['fullDescription', 'Full description'],
@@ -13,6 +13,9 @@ export default function ProductFormFields({ values, onChange }) {
     const [brands, setBrands] = useState([]);
     const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(true);
+    const isFragranceCategory =
+        /attar|perfume|fragrance|essential oil/i.test(values.category || '') ||
+        Boolean(values.fragranceType || values.topNotes || values.heartNotes || values.baseNotes);
     
 
     useEffect(() => {
@@ -99,7 +102,9 @@ export default function ProductFormFields({ values, onChange }) {
         <div className="admin-form-grid">
 
 
-            {textFields.map(([name, label, required]) => {
+            {textFields
+                .filter(([name]) => isFragranceCategory || !['fragranceType', 'longevity'].includes(name))
+                .map(([name, label, required]) => {
                 const isDescription =
                     name === 'description' ||
                     name === 'fullDescription';
@@ -200,6 +205,42 @@ export default function ProductFormFields({ values, onChange }) {
                 />
             </label>
 
+            <label className="admin-field">
+                <span>SKU</span>
+                <input value={values.sku || ''} onChange={(event) => update('sku', event.target.value)} />
+            </label>
+
+            <label className="admin-field">
+                <span>Sale price (Rs.)</span>
+                <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={values.salePrice ?? ''}
+                    onChange={(event) => update('salePrice', event.target.value)}
+                />
+            </label>
+
+            <label className="admin-field">
+                <span>Product status</span>
+                <select value={values.status || 'active'} onChange={(event) => update('status', event.target.value)}>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                    <option value="draft">Draft</option>
+                </select>
+            </label>
+
+            <label className="admin-field">
+                <span>Weight (kg)</span>
+                <input
+                    type="number"
+                    min="0"
+                    step="0.001"
+                    value={values.weight ?? ''}
+                    onChange={(event) => update('weight', event.target.value)}
+                />
+            </label>
+
             {/* Original Price */}
             <label className="admin-field">
                 <span>Original price (Rs.)</span>
@@ -261,6 +302,8 @@ export default function ProductFormFields({ values, onChange }) {
                 />
             </label>
 
+            {isFragranceCategory && (
+                <>
             {/* =====================================================
                 SIZE & PRICING
             ====================================================== */}
@@ -370,6 +413,29 @@ export default function ProductFormFields({ values, onChange }) {
                     placeholder="Musk, Amber"
                 />
             </label>
+                </>
+            )}
+
+            {[
+                ['attributes', 'Category attributes (JSON)', 'Example: {"fabric":"Cotton","fit":"Regular"}', 5],
+                ['tags', 'Product tags (JSON)', 'Example: ["summer","casual"]', 3],
+                ['options', 'Product options (JSON)', 'Example: [{"name":"Size","values":["S","M","L"]}]', 5],
+                ['variants', 'Sellable variants (JSON)', 'Each variant stores its own SKU, price, stock and optionValues.', 10],
+                ['dimensions', 'Dimensions (JSON)', 'Example: {"length":10,"width":5,"height":3,"unit":"cm"}', 3],
+                ['seo', 'SEO metadata (JSON)', 'Example: {"title":"Product title","description":"..."}', 3],
+            ].map(([name, label, hint, rows]) => (
+                <label className="admin-field admin-field-wide" key={name}>
+                    <span>{label}</span>
+                    <textarea
+                        rows={rows}
+                        value={values[name] || ''}
+                        placeholder={hint}
+                        onChange={(event) => update(name, event.target.value)}
+                        spellCheck="false"
+                    />
+                    <small>{hint}</small>
+                </label>
+            ))}
 
             {/* Product Status */}
             {[

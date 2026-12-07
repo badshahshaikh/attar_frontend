@@ -7,8 +7,11 @@ process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgresql://user:passwo
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
 
 import { createAuthService } from '../../../src/modules/auth/auth.service.js';
-import { authenticateCustomer } from '../../../src/shared/middleware/authenticate.js';
+import { createCustomerAuthMiddleware } from '../../../src/shared/middleware/authenticate.js';
 import { config } from '../../../src/config/env.js';
+const { authenticateCustomer } = createCustomerAuthMiddleware({
+    checkActiveCustomer: async () => true
+});
 
 function createRes() {
     const res = {
@@ -26,24 +29,24 @@ function createRes() {
     return res;
 }
 
-test('authenticateCustomer rejects a missing, malformed or non-customer cookie', () => {
+test('authenticateCustomer rejects a missing, malformed or non-customer cookie', async () => {
     let res = createRes();
-    authenticateCustomer({ cookies: {} }, res, () => {});
+    await authenticateCustomer({ cookies: {} }, res, () => {});
     assert.equal(res.statusCode, 401);
 
     res = createRes();
     const adminToken = jwt.sign({ id: 1, username: 'admin', role: 'admin' }, config.auth.jwtSecret);
-    authenticateCustomer({ cookies: { [config.auth.customerCookie.name]: adminToken } }, res, () => {});
+    await authenticateCustomer({ cookies: { [config.auth.customerCookie.name]: adminToken } }, res, () => {});
     assert.equal(res.statusCode, 401, 'an admin token must not authenticate a customer route');
 });
 
-test('authenticateCustomer attaches the customer and continues', () => {
+test('authenticateCustomer attaches the active customer and continues', async () => {
     const token = jwt.sign({ id: 42, email: 'a@example.com', role: 'customer' }, config.auth.jwtSecret);
     const req = { cookies: { [config.auth.customerCookie.name]: token } };
     const res = createRes();
     let nextCalled = false;
 
-    authenticateCustomer(req, res, () => {
+    await authenticateCustomer(req, res, () => {
         nextCalled = true;
     });
 
@@ -52,10 +55,23 @@ test('authenticateCustomer attaches the customer and continues', () => {
     assert.equal(res.statusCode, null);
 });
 
+test('authenticateCustomer rejects a previously issued token after customer deactivation', async () => {
+    const token = jwt.sign({ id: 42, role: 'customer' }, config.auth.jwtSecret);
+    const req = { cookies: { [config.auth.customerCookie.name]: token } };
+    const res = createRes();
+    let nextCalled = false;
+    const middleware = createCustomerAuthMiddleware({ checkActiveCustomer: async () => false });
+
+    await middleware.authenticateCustomer(req, res, () => { nextCalled = true; });
+    assert.equal(nextCalled, false);
+    assert.equal(res.statusCode, 401);
+});
+
 test('register refuses an email that is already taken', async () => {
     const service = createAuthService({
         userRepository: {
             findByEmail: async () => ({ id: 1, email: 'aisha@example.com' }),
+            findByPhone: async () => null,
             createCustomer: async () => assert.fail('must not create a duplicate'),
         },
     });
@@ -71,11 +87,32 @@ test('register refuses an email that is already taken', async () => {
     );
 });
 
+test('register refuses a phone number that is already associated with a customer', async () => {
+    const service = createAuthService({
+        userRepository: {
+            findByEmail: async () => null,
+            findByPhone: async () => ({ id: 2, phone: '9876543210' }),
+            createCustomer: async () => assert.fail('must not create a duplicate'),
+        },
+    });
+
+    await assert.rejects(
+        () => service.register({
+            fullName: 'Aisha Khan',
+            email: 'new@example.com',
+            phone: '9876543210',
+            password: 'attar1234',
+        }),
+        error => error.statusCode === 409 && error.code === 'PHONE_TAKEN'
+    );
+});
+
 test('register stores a bcrypt hash and never returns it', async () => {
     let inserted;
     const service = createAuthService({
         userRepository: {
             findByEmail: async () => null,
+            findByPhone: async () => null,
             createCustomer: async payload => {
                 inserted = payload;
                 return {
@@ -140,6 +177,26 @@ test('the admin portal refuses a customer account and vice versa', async () => {
     );
 });
 
+test('inactive customer accounts cannot sign in', async () => {
+    const passwordHash = await bcrypt.hash('attar1234', 10);
+    const service = createAuthService({
+        userRepository: {
+            findByEmail: async () => ({
+                id: 8,
+                email: 'inactive@example.com',
+                password_hash: passwordHash,
+                role: 'customer',
+                status: 'inactive',
+            }),
+        },
+    });
+
+    assert.equal(await service.customerLogin({
+        email: 'inactive@example.com',
+        password: 'attar1234',
+    }), null);
+});
+
 test('changePassword requires the correct current password', async () => {
     const passwordHash = await bcrypt.hash('attar1234', 10);
     let updated = null;
@@ -170,6 +227,7 @@ test('register automatically claims past guest orders matching phone or email', 
     const service = createAuthService({
         userRepository: {
             findByEmail: async () => null,
+            findByPhone: async () => null,
             createCustomer: async (payload) => ({
                 id: 42,
                 email: payload.email,

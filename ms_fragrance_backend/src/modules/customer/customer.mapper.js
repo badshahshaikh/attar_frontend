@@ -32,6 +32,8 @@ function toCamelOrderItem(item) {
         productId: item.product_id,
         productName: item.product_name,
         size: item.size,
+        variantId: item.variant_id || null,
+        variant: item.variant_snapshot || {},
         quantity: item.quantity,
         unitPrice: item.unit_price,
         lineTotal: item.line_total,

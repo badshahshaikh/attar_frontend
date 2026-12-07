@@ -39,7 +39,7 @@ test('validateManualOrder normalizes customer, snapshots, items and permitted or
     assert.equal(result.customerId, 7);
     assert.equal(result.shippingAddress.phone, '9876543210');
     assert.deepEqual(result.billingAddress, result.shippingAddress);
-    assert.deepEqual(result.items, [{ productId: 3, size: '6ml', quantity: 2 }]);
+    assert.deepEqual(result.items, [{ productId: 3, size: '6ml', variantId: null, quantity: 2 }]);
     assert.equal(result.paymentMethod, 'upi');
     assert.equal(result.paymentStatus, 'paid');
     assert.equal(result.discount, 50);
@@ -53,7 +53,7 @@ test('validateManualOrder rejects invalid customer, address, payment, amount and
     assert.throws(() => validateManualOrder({ ...payload, paymentMethod: 'crypto' }), /payment method/i);
     assert.throws(() => validateManualOrder({ ...payload, discount: -1 }), /discount/i);
     assert.throws(() => validateManualOrder({ ...payload, items: [] }), /no items/i);
-    assert.throws(() => validateManualOrder({ ...payload, items: [{ productId: 3, size: 'x'.repeat(21), quantity: 1 }] }), /variant is too long/i);
+    assert.throws(() => validateManualOrder({ ...payload, items: [{ productId: 3, size: 'x'.repeat(101), quantity: 1 }] }), /too long/i);
 });
 
 function serviceWith({ customer = true, products = true } = {}) {

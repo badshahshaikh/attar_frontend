@@ -107,6 +107,8 @@ class CreateReturnUseCase {
                         productId: source.product_id ?? null,
                         productName: source.product_name,
                         size: source.size || null,
+                        variantId: source.variant_id || null,
+                        variantSnapshot: source.variant_snapshot || {},
                         quantity,
                         unitPrice,
                         lineTotal: Math.round(unitPrice * quantity * 100) / 100,

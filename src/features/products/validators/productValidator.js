@@ -21,10 +21,6 @@ export function validateProductRow(row) {
         errors.push('Brand required');
     }
 
-    if (!row.fragranceType || !String(row.fragranceType).trim()) {
-        errors.push('Fragrance family required');
-    }
-
     // Validate rating
     if (row.rating !== '' && row.rating !== undefined) {
         const r = parseFloat(row.rating);
@@ -72,10 +68,6 @@ export function validateProductForm(values) {
         errors.brand = 'Brand is required';
     }
 
-    if (!values.fragranceType || !String(values.fragranceType).trim()) {
-        errors.fragranceType = 'Fragrance family is required';
-    }
-
     if (values.price === '' || isNaN(parseFloat(values.price)) || parseFloat(values.price) < 0) {
         errors.price = 'Price must be a non-negative number';
     }
@@ -101,8 +93,29 @@ export function validateProductForm(values) {
                 errors.sizePricing =
                     'Each size must be a valid number and each price must be zero or greater';
             }
+
         }
     }
+
+    for (const [field, expectedType] of [
+        ['attributes', 'object'],
+        ['tags', 'array'],
+        ['dimensions', 'object'],
+        ['seo', 'object'],
+        ['options', 'array'],
+        ['variants', 'array'],
+    ]) {
+        try {
+            const parsed = JSON.parse(values[field] || (expectedType === 'array' ? '[]' : '{}'));
+            if ((expectedType === 'array' && !Array.isArray(parsed)) ||
+                (expectedType === 'object' && (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)))) {
+                errors[field] = `${field} must be a JSON ${expectedType}`;
+            }
+        } catch {
+            errors[field] = `${field} must contain valid JSON`;
+        }
+    }
+
     return {
         isValid: Object.keys(errors).length === 0,
         errors

@@ -47,6 +47,11 @@ function createAuthService({ userRepository, orderRepository }) {
                 throw new AppError('An account with this email already exists', 409, 'EMAIL_TAKEN');
             }
 
+            const existingPhone = await userRepository.findByPhone(phone);
+            if (existingPhone) {
+                throw new AppError('An account with this phone number already exists', 409, 'PHONE_TAKEN');
+            }
+
             const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
             const customer = await userRepository.createCustomer({
                 fullName,
@@ -72,7 +77,7 @@ function createAuthService({ userRepository, orderRepository }) {
 
             // One generic failure for both an unknown email and a bad password,
             // so this endpoint cannot be used to discover who has an account.
-            if (!user || user.role !== 'customer') return null;
+            if (!user || user.role !== 'customer' || user.status === 'inactive') return null;
             if (!(await bcrypt.compare(password, user.password_hash))) return null;
 
             await userRepository.touchLastLogin(user.id);

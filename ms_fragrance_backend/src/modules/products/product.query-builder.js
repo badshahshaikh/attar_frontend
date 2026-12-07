@@ -4,6 +4,10 @@ import { QueryBuilder } from '../../shared/database/query-builder.js';
 export function buildProductWhere(filters) {
     const builder = new QueryBuilder();
 
+    if (filters.includeInactive !== true) {
+        builder.addRaw("status = 'active'");
+    }
+
     // Search
     builder.addSearch(
         [

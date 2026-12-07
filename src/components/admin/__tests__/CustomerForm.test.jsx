@@ -20,7 +20,7 @@ describe('CustomerForm — validation', () => {
         renderForm();
 
         expect(screen.getByLabelText('Full Name *')).toBeInTheDocument();
-        expect(screen.getByLabelText('Email *')).toBeInTheDocument();
+        expect(screen.getByLabelText('Email (optional)')).toBeInTheDocument();
         expect(screen.getByLabelText('Phone *')).toBeInTheDocument();
         expect(screen.getByLabelText('Password *')).toBeInTheDocument();
         expect(screen.getByLabelText('Confirm Password *')).toBeInTheDocument();
@@ -33,13 +33,9 @@ describe('CustomerForm — validation', () => {
         fireEvent.blur(screen.getByLabelText('Full Name *'));
         await waitFor(() => expect(screen.getByText('Full name is required')).toBeInTheDocument());
 
-        // Email
-        fireEvent.blur(screen.getByLabelText('Email *'));
-        await waitFor(() => expect(screen.getByText('Email is required')).toBeInTheDocument());
-
         // Phone
         fireEvent.blur(screen.getByLabelText('Phone *'));
-        await waitFor(() => expect(screen.getByText('Enter a valid 10-digit phone number')).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText('Phone number is required')).toBeInTheDocument());
 
         // Password
         fireEvent.blur(screen.getByLabelText('Password *'));
@@ -53,7 +49,7 @@ describe('CustomerForm — validation', () => {
     it('validates email format', async () => {
         renderForm();
 
-        const emailInput = screen.getByLabelText('Email *');
+        const emailInput = screen.getByLabelText('Email (optional)');
         fireEvent.change(emailInput, { target: { value: 'not-an-email' } });
         fireEvent.blur(emailInput);
 
@@ -128,12 +124,12 @@ describe('CustomerForm — validation', () => {
         await waitFor(() => expect(screen.getByText('Password is required')).toBeInTheDocument());
 
         // Check the checkbox
-        const checkbox = screen.getByRole('checkbox', { name: /Send invite later/ });
+        const checkbox = screen.getByRole('checkbox', { name: /Customer will set a password later/ });
         fireEvent.click(checkbox);
 
-        // Password fields should be disabled
-        expect(screen.getByLabelText('Password *')).toBeDisabled();
-        expect(screen.getByLabelText('Confirm Password *')).toBeDisabled();
+        // Password fields should be hidden
+        expect(screen.queryByLabelText('Password *')).not.toBeInTheDocument();
+        expect(screen.queryByLabelText('Confirm Password *')).not.toBeInTheDocument();
 
         // Errors should be cleared
         await waitFor(() => expect(screen.queryByText('Password is required')).not.toBeInTheDocument());
@@ -145,7 +141,7 @@ describe('CustomerForm — validation', () => {
 
         // Fill valid data
         fireEvent.change(screen.getByLabelText('Full Name *'), { target: { value: 'Test User' } });
-        fireEvent.change(screen.getByLabelText('Email *'), { target: { value: 'test@example.com' } });
+        fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: 'test@example.com' } });
         fireEvent.change(screen.getByLabelText('Phone *'), { target: { value: '9876543210' } });
         fireEvent.change(screen.getByLabelText('Password *'), { target: { value: 'password123' } });
         fireEvent.change(screen.getByLabelText('Confirm Password *'), { target: { value: 'password123' } });
@@ -154,12 +150,12 @@ describe('CustomerForm — validation', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Create Customer' }));
 
         await waitFor(() => {
-            expect(defaultProps.onSubmit).toHaveBeenCalledWith({
+            expect(defaultProps.onSubmit).toHaveBeenCalledWith(expect.objectContaining({
                 fullName: 'Test User',
                 email: 'test@example.com',
                 phone: '9876543210',
                 password: 'password123'
-            });
+            }));
         });
     });
 
@@ -167,23 +163,77 @@ describe('CustomerForm — validation', () => {
         renderForm();
 
         // Check the checkbox first
-        fireEvent.click(screen.getByRole('checkbox', { name: /Send invite later/ }));
+        fireEvent.click(screen.getByRole('checkbox', { name: /Customer will set a password later/ }));
 
         // Fill valid data (no password)
         fireEvent.change(screen.getByLabelText('Full Name *'), { target: { value: 'Test User' } });
-        fireEvent.change(screen.getByLabelText('Email *'), { target: { value: 'test@example.com' } });
+        fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: 'test@example.com' } });
         fireEvent.change(screen.getByLabelText('Phone *'), { target: { value: '9876543210' } });
 
         // Submit
         fireEvent.click(screen.getByRole('button', { name: 'Create Customer' }));
 
         await waitFor(() => {
-            expect(defaultProps.onSubmit).toHaveBeenCalledWith({
+            expect(defaultProps.onSubmit).toHaveBeenCalledWith(expect.objectContaining({
                 fullName: 'Test User',
                 email: 'test@example.com',
                 phone: '9876543210',
                 password: undefined
-            });
+            }));
+        });
+    });
+
+    it('allows a customer without email or a password', async () => {
+        renderForm();
+        fireEvent.click(screen.getByRole('checkbox', { name: /Customer will set a password later/ }));
+        fireEvent.change(screen.getByLabelText('Full Name *'), { target: { value: 'No Email Customer' } });
+        fireEvent.change(screen.getByLabelText('Phone *'), { target: { value: '9876543210' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Create Customer' }));
+
+        await waitFor(() => {
+            expect(defaultProps.onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+                fullName: 'No Email Customer',
+                email: '',
+                phone: '9876543210',
+                password: undefined
+            }));
+        });
+    });
+
+    it('requires complete address details when an optional address is started', async () => {
+        renderForm();
+        fireEvent.click(screen.getByRole('checkbox', { name: /Customer will set a password later/ }));
+        fireEvent.change(screen.getByLabelText('Full Name *'), { target: { value: 'Test User' } });
+        fireEvent.change(screen.getByLabelText('Phone *'), { target: { value: '9876543210' } });
+        fireEvent.change(screen.getByLabelText('Billing street address'), { target: { value: '12 Market Road' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Create Customer' }));
+
+        expect(await screen.findByText('Billing address requires street, city, state and postal code')).toBeInTheDocument();
+        expect(defaultProps.onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('edits an existing customer without requiring a password', async () => {
+        renderForm({
+            initialValues: {
+                id: 7,
+                fullName: 'Existing Customer',
+                email: '',
+                phone: '9876543210',
+                alternatePhone: '',
+                notes: '',
+                status: 'active',
+                billingAddress: null,
+                shippingAddress: null
+            }
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Save Customer' }));
+        await waitFor(() => {
+            expect(defaultProps.onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+                fullName: 'Existing Customer',
+                phone: '9876543210',
+                status: 'active'
+            }));
         });
     });
 
@@ -213,10 +263,7 @@ describe('CustomerForm — validation', () => {
     it('closes on overlay click when not submitting', async () => {
         renderForm();
 
-        fireEvent.click(screen.getByTestId('admin-modal-overlay') || document.querySelector('.admin-modal-overlay'));
-
-        // The modal doesn't have a test-id, so test via close button instead
-        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        fireEvent.click(document.querySelector('.admin-modal-overlay'));
         expect(defaultProps.onClose).toHaveBeenCalled();
     });
 
@@ -224,7 +271,7 @@ describe('CustomerForm — validation', () => {
         renderForm();
 
         fireEvent.change(screen.getByLabelText('Full Name *'), { target: { value: 'Test User' } });
-        fireEvent.change(screen.getByLabelText('Email *'), { target: { value: '  TEST@EXAMPLE.COM  ' } });
+        fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: '  TEST@EXAMPLE.COM  ' } });
         fireEvent.change(screen.getByLabelText('Phone *'), { target: { value: '9876543210' } });
         fireEvent.change(screen.getByLabelText('Password *'), { target: { value: 'password123' } });
         fireEvent.change(screen.getByLabelText('Confirm Password *'), { target: { value: 'password123' } });

@@ -8,6 +8,7 @@ process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
 import { createContainer } from '../../../src/composition/container.js';
 import { authenticate } from '../../../src/shared/middleware/authenticate.js';
 import { config } from '../../../src/config/env.js';
+import { createProductRouter } from '../../../src/modules/products/product.routes.js';
 
 function createRes() {
     const res = {
@@ -96,4 +97,39 @@ test('a customer JWT without a username still authenticates', () => {
 
     assert.equal(nextCalled, true, 'username must no longer be required in the JWT payload');
     assert.equal(req.user.role, 'customer');
+});
+
+test('public product routes cannot request inactive products through Express next', async () => {
+    let listIncludeInactive;
+    let productIncludeInactive;
+    const controller = new Proxy({}, {
+        get: (_target, method) => {
+            if (method === 'list') {
+                return (_req, _res, includeInactive) => {
+                    listIncludeInactive = includeInactive;
+                };
+            }
+            if (method === 'getById') {
+                return (_req, _res, includeInactive) => {
+                    productIncludeInactive = includeInactive;
+                };
+            }
+            return () => {};
+        },
+    });
+    const router = createProductRouter(controller);
+    const res = {};
+    const next = () => {};
+    const listHandler = router.stack.find(
+        layer => layer.route?.path === '/' && layer.route.methods.get
+    ).route.stack.at(-1).handle;
+    const productHandler = router.stack.find(
+        layer => layer.route?.path === '/:id' && layer.route.methods.get
+    ).route.stack.at(-1).handle;
+
+    await listHandler({}, res, next);
+    await productHandler({ params: { id: '7' } }, res, next);
+
+    assert.equal(listIncludeInactive, false);
+    assert.equal(productIncludeInactive, false);
 });

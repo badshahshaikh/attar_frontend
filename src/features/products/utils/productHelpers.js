@@ -18,6 +18,11 @@ export function csvToArray(value) {
     return value ? value.split(',').map(item => item.trim()).filter(Boolean) : [];
 }
 
+function formatJsonField(value, fallback) {
+    if (typeof value === 'string') return value;
+    return JSON.stringify(value ?? fallback, null, 2);
+}
+
 /**
  * Convert product data to form format
  */
@@ -43,9 +48,25 @@ export function productToForm(product, emptyProduct) {
         sizePricing: sizePricingRows,
 
         originalPrice: product.originalPrice ?? '',
+        salePrice: product.salePrice ?? '',
+        weight: product.weight ?? '',
+        dimensions: formatJsonField(product.dimensions, {}),
+        seo: formatJsonField(product.seo, {}),
+        attributes: formatJsonField(product.attributes, {}),
+        tags: formatJsonField(product.tags, []),
+        options: formatJsonField(product.options, []),
+        variants: formatJsonField(product.variants, []),
         imageUrl: product.imageUrl || '',
         imageUrls: Array.isArray(product.imageUrls) ? product.imageUrls : [],
     };
+}
+
+function parseJsonField(value, field) {
+    try {
+        return JSON.parse(value || (field === 'options' || field === 'variants' ? '[]' : '{}'));
+    } catch {
+        throw new Error(`${field} must contain valid JSON`);
+    }
 }
 
 /**
@@ -87,6 +108,14 @@ export function formToProductPayload(values) {
         stockQuantity: Number(values.stockQuantity),
         rating: Number(values.rating),
         reviews: Number(values.reviews),
+        salePrice: values.salePrice === '' ? null : Number(values.salePrice),
+        weight: values.weight === '' ? null : Number(values.weight),
+        dimensions: parseJsonField(values.dimensions, 'dimensions'),
+        seo: parseJsonField(values.seo, 'seo'),
+        attributes: parseJsonField(values.attributes, 'attributes'),
+        tags: parseJsonField(values.tags, 'tags'),
+        options: parseJsonField(values.options, 'options'),
+        variants: parseJsonField(values.variants, 'variants'),
 
         // Derived from sizePricing — no second source of truth
         sizes,

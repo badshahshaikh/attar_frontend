@@ -42,6 +42,7 @@ import './unit/customer/cart.reducer.test.js';
 import './unit/checkout/order-message.test.js';
 import './unit/checkout/guest-checkout-validator.test.js';
 import './integration/customer/order-stock-deduction.test.js';
+import './integration/customer/variant-stock-deduction.test.js';
 import './integration/products/product-route-wiring.test.js';
 import './integration/products/product-activate-deactivate-route-wiring.test.js';
 import './unit/database/postgres-database-init.test.js';
