@@ -44,6 +44,9 @@ export function useSeoMetadata(routePath) {
             })
             .catch((err) => {
                 if (cancelled) return;
+                setFetchedRoute(routePath);
+                setFetchedData(null);
+                cache.delete(routePath);
                 setError(err.message || 'Failed to load SEO metadata');
             })
             .finally(() => {

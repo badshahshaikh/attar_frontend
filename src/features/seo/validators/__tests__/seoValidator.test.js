@@ -9,8 +9,10 @@ describe('seoValidator', () => {
 
     it('requires page_type and route_path on create', () => {
         const errors = validateSeoSettings({}, { isUpdate: false });
-        expect(errors.join(' ')).toMatch(/page_type/);
-        expect(errors.join(' ')).toMatch(/route_path/);
+        expect(errors.join(' ')).toMatch(/page type|required/i);
+        expect(errors.join(' ')).toMatch(/route path|required/i);
+        expect(errors.fieldErrors.page_type).toBeTruthy();
+        expect(errors.fieldErrors.route_path).toBeTruthy();
     });
 
     it('trims/validates route_path format', () => {

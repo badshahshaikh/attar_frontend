@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+﻿import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 
 vi.mock('../../../features/seo/hooks/useSeoSettings', () => ({
@@ -50,9 +50,10 @@ describe('SeoSettings admin page', () => {
 
         expect(screen.getByRole('table', { name: 'SEO settings' })).toBeInTheDocument();
         expect(screen.getByRole('columnheader', { name: 'Route' })).toBeInTheDocument();
+        expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
         expect(screen.getByText('/shop')).toBeInTheDocument();
-        expect(screen.getByText('Shop')).toBeInTheDocument();
-        expect(screen.getByText('Yes')).toBeInTheDocument();
+        expect(screen.getByText('Shop / general page')).toBeInTheDocument();
+        expect(screen.getByText('Published')).toBeInTheDocument();
     });
 
     it('shows the empty state and create control', () => {
@@ -75,3 +76,5 @@ describe('SeoSettings admin page', () => {
         expect(handleDelete).toHaveBeenCalledWith('/shop');
     });
 });
+
+

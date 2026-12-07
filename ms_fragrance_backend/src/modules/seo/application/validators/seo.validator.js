@@ -44,6 +44,17 @@ function isValidOptionalUrl(value) {
     }
 }
 
+function isValidHttpsUrl(value) {
+    if (value === undefined || value === null || value === '') return true;
+    if (typeof value !== 'string') return false;
+    try {
+        const url = new URL(value);
+        return url.protocol === 'https:';
+    } catch {
+        return false;
+    }
+}
+
 function isValidStructuredData(value) {
     if (value === undefined || value === null) return true;
     if (typeof value === 'string') {
@@ -125,9 +136,9 @@ function validateSeoSettings(data, { isUpdate = false } = {}) {
         : '';
     if (
         normalized.canonical_url &&
-        !isValidOptionalUrl(normalized.canonical_url)
+        !isValidHttpsUrl(normalized.canonical_url)
     ) {
-        errors.push('canonical_url must be a valid absolute URL');
+        errors.push('canonical_url must be a valid absolute https URL');
     }
 
     normalized.robots = data.robots ? String(data.robots).trim() : 'index,follow';
@@ -161,15 +172,15 @@ function validateSeoSettings(data, { isUpdate = false } = {}) {
 
     if (
         normalized.og_image.length > 0 &&
-        !isValidOptionalUrl(normalized.og_image)
+        !isValidHttpsUrl(normalized.og_image)
     ) {
-        errors.push('og_image must be a valid absolute URL');
+        errors.push('og_image must be a valid absolute https URL');
     }
     if (
         normalized.twitter_image.length > 0 &&
-        !isValidOptionalUrl(normalized.twitter_image)
+        !isValidHttpsUrl(normalized.twitter_image)
     ) {
-        errors.push('twitter_image must be a valid absolute URL');
+        errors.push('twitter_image must be a valid absolute https URL');
     }
 
     if (!isValidStructuredData(data.structured_data)) {
@@ -212,5 +223,6 @@ export {
     VALID_TWITTER_CARDS,
     isValidRoutePath,
     isValidOptionalUrl,
+    isValidHttpsUrl,
     isValidStructuredData,
 };
