@@ -34,7 +34,10 @@ function createContainer(dependencies = {}) {
     // Customer accounts module (addresses + orders)
     const customerContainer = createCustomerContainer({ query });
 
-    const userRepository = createUserRepository({ query });
+    const userRepository = createUserRepository({
+        query,
+        withTransaction: dependencies.withTransaction || database.withTransaction
+    });
     const authService = createAuthService({
         userRepository,
         orderRepository: customerContainer.orderRepository,

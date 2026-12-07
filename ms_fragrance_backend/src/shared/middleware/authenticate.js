@@ -42,66 +42,95 @@ function authenticate(req, res, next) {
     }
 }
 
-/**
- * authenticateCustomer - Guards storefront customer routes.
- *
- * Reads the separate customer cookie so a storefront session can never
- * authenticate an admin request, and vice versa.
- */
-function authenticateCustomer(req, res, next) {
-    const token = req.cookies[config.auth.customerCookie.name];
-    if (!token) {
-        return res.status(401).json({ success: false, message: 'Please sign in to continue' });
-    }
-    try {
-        const decoded = jwt.verify(token, config.auth.jwtSecret);
-        if (!decoded.id || decoded.role !== 'customer') throw new Error('Invalid payload');
-        req.customer = decoded;
-        return next();
-    } catch {
-        return res.status(401).json({ success: false, message: 'Your session has expired. Please sign in again.' });
-    }
+async function isActiveCustomer(id) {
+    const { query } = await import('../../infrastructure/database/postgres-database.js');
+    const result = await query(
+        `SELECT status FROM public.users WHERE id = $1 AND role = 'customer'`,
+        [id]
+    );
+    return result.rows[0]?.status === 'active';
 }
 
-/**
- * optionalCustomerAuth - Optional authentication for storefront routes.
- *
- * If a valid customer cookie (or Authorization header) is present, populates
- * req.customer with the decoded customer. If missing or invalid, sets
- * req.customer to null and proceeds without throwing 401 so guest requests can
- * continue.
- */
-function optionalCustomerAuth(req, res, next) {
-    let token = req.cookies?.[config.auth.customerCookie.name];
-
-    if (!token) {
-        const authHeader = req.headers?.authorization;
-        if (authHeader && typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
-            token = authHeader.substring(7).trim();
+function createCustomerAuthMiddleware({ checkActiveCustomer = isActiveCustomer } = {}) {
+    /**
+     * authenticateCustomer - Guards storefront customer routes.
+     *
+     * Reads the separate customer cookie so a storefront session can never
+     * authenticate an admin request, and vice versa.
+     */
+    async function authenticateCustomer(req, res, next) {
+        const token = req.cookies?.[config.auth.customerCookie.name];
+        if (!token) {
+            return res.status(401).json({ success: false, message: 'Please sign in to continue' });
+        }
+        let decoded;
+        try {
+            decoded = jwt.verify(token, config.auth.jwtSecret);
+            if (!decoded.id || decoded.role !== 'customer') throw new Error('Invalid payload');
+        } catch {
+            return res.status(401).json({ success: false, message: 'Your session has expired. Please sign in again.' });
+        }
+        try {
+            if (!(await checkActiveCustomer(decoded.id))) {
+                return res.status(401).json({ success: false, message: 'Your account is inactive.' });
+            }
+            req.customer = decoded;
+            return next();
+        } catch {
+            return res.status(503).json({ success: false, message: 'Customer status is temporarily unavailable.' });
         }
     }
 
-    if (!token) {
-        req.customer = null;
-        return next();
-    }
+    /**
+     * optionalCustomerAuth - Optional authentication for storefront routes.
+     *
+     * If a valid customer cookie (or Authorization header) is present, populates
+     * req.customer with the decoded customer. If missing or invalid, sets
+     * req.customer to null and proceeds without throwing 401 so guest requests can
+     * continue.
+     */
+    async function optionalCustomerAuth(req, res, next) {
+        let token = req.cookies?.[config.auth.customerCookie.name];
 
-    try {
-        const decoded = jwt.verify(token, config.auth.jwtSecret);
-        if (decoded.id && decoded.role === 'customer') {
-            req.customer = decoded;
-        } else {
+        if (!token) {
+            const authHeader = req.headers?.authorization;
+            if (authHeader && typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+                token = authHeader.substring(7).trim();
+            }
+        }
+
+        if (!token) {
+            req.customer = null;
+            return next();
+        }
+
+        try {
+            const decoded = jwt.verify(token, config.auth.jwtSecret);
+            if (
+                decoded.id &&
+                decoded.role === 'customer' &&
+                await checkActiveCustomer(decoded.id)
+            ) {
+                req.customer = decoded;
+            } else {
+                req.customer = null;
+            }
+        } catch {
             req.customer = null;
         }
         return next();
-    } catch {
-        req.customer = null;
-        return next();
     }
+
+    return { authenticateCustomer, optionalCustomerAuth };
 }
 
+const customerAuthMiddleware = createCustomerAuthMiddleware();
+const authenticateCustomer = customerAuthMiddleware.authenticateCustomer;
+const optionalCustomerAuth = customerAuthMiddleware.optionalCustomerAuth;
+
 export {
-  authenticate,
-  authenticateCustomer,
-  optionalCustomerAuth
+    authenticate,
+    authenticateCustomer,
+    optionalCustomerAuth,
+    createCustomerAuthMiddleware
 };
