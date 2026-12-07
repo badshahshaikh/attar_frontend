@@ -16,6 +16,14 @@ describe('SummaryCards', () => {
                             totalOrders: 12,
                             averageOrderValue: 100,
                             pendingOrders: 2,
+                            processingOrders: 3,
+                            shippedOrders: 4,
+                            completedOrders: 5,
+                            cancelledOrders: 6,
+                            awaitingPaymentOrders: 7,
+                            returnedOrders: 2,
+                            refunds: 800,
+                            refundedReturns: 3,
                             customers: 50,
                             products: 20,
                             itemsSold: 35,
@@ -28,6 +36,13 @@ describe('SummaryCards', () => {
                             pendingOrders: -10,
                             itemsSold: 25,
                             newCustomers: 100,
+                            processingOrders: 50,
+                            shippedOrders: 20,
+                            completedOrders: 25,
+                            cancelledOrders: -10,
+                            awaitingPaymentOrders: 75,
+                            returnedOrders: 100,
+                            refunds: 20,
                         },
                     },
                     loading: false,
@@ -40,6 +55,13 @@ describe('SummaryCards', () => {
         expect(screen.getByText('Products').parentElement.parentElement).toHaveTextContent('20');
         expect(screen.getByText('Items sold').parentElement.parentElement).toHaveTextContent('35');
         expect(screen.getByText('New customers').parentElement.parentElement).toHaveTextContent('4');
+        expect(screen.getByText('Processing orders').parentElement.parentElement).toHaveTextContent('3');
+        expect(screen.getByText('Shipped orders').parentElement.parentElement).toHaveTextContent('4');
+        expect(screen.getByText('Delivered orders').parentElement.parentElement).toHaveTextContent('5');
+        expect(screen.getByText('Cancelled orders').parentElement.parentElement).toHaveTextContent('6');
+        expect(screen.getByText('Awaiting payment').parentElement.parentElement).toHaveTextContent('7');
+        expect(screen.getByText('Returned orders').parentElement.parentElement).toHaveTextContent('2');
+        expect(screen.getByText('Refunds issued').parentElement.parentElement).toHaveTextContent('3 refunds');
         expect(screen.getByText('+25% vs previous')).toBeInTheDocument();
         expect(screen.getByText('+100% vs previous')).toBeInTheDocument();
     });

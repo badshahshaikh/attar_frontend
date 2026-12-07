@@ -14,6 +14,7 @@ import ValidationError from '../../core/errors/ValidationError.js';
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const MAX_RANGE_DAYS = 3660;
 
 const RANGE_KEYS = [
     'today',
@@ -148,6 +149,9 @@ function resolveRange({ range, from, to, now = new Date() } = {}) {
     }
 
     const span = end.getTime() - start.getTime();
+    if (span > MAX_RANGE_DAYS * MS_PER_DAY) {
+        throw new ValidationError(`Date range cannot exceed ${MAX_RANGE_DAYS} days`);
+    }
     const previousFrom = new Date(start.getTime() - span);
     const previousTo = new Date(start.getTime());
 
@@ -173,6 +177,7 @@ function pickGranularity(from, to) {
 export {
     IST_OFFSET_MS,
     MS_PER_DAY,
+    MAX_RANGE_DAYS,
     RANGE_KEYS,
     GRANULARITIES,
     toIstParts,

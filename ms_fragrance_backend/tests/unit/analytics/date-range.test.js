@@ -99,6 +99,13 @@ test('malformed date is rejected', () => {
     assert.throws(() => resolveRange({ from: '2026/11/01', to: '2026-11-08', now: NOW }), /YYYY-MM-DD/);
 });
 
+test('custom windows are capped to prevent unbounded daily aggregation', () => {
+    assert.throws(
+        () => resolveRange({ from: '2010-01-01', to: '2022-01-01', now: NOW }),
+        /cannot exceed 3660 days/
+    );
+});
+
 test('missing range and from/to is rejected', () => {
     assert.throws(() => resolveRange({ now: NOW }), /Provide a range/);
 });

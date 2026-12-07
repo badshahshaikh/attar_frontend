@@ -43,7 +43,7 @@ export default function RevenueTrend({ resource }) {
                                 <YAxis yAxisId="left" tick={{ fontSize: 12, fill: 'var(--color-text-secondary)' }} tickLine={false} axisLine={false} width={56} tickFormatter={formatCurrencyCompact} />
                                 <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 12, fill: 'var(--color-text-secondary)' }} tickLine={false} axisLine={false} width={32} allowDecimals={false} />
                                 <Tooltip
-                                    formatter={(value, name) => (name.toLowerCase().includes('revenue') ? formatCurrency(value) : value)}
+                                    formatter={(value, name) => (String(name || '').toLowerCase().includes('revenue') ? formatCurrency(value) : value)}
                                     labelFormatter={(label) => `Date: ${label}`}
                                     contentStyle={{ fontSize: 13, borderRadius: 6, borderColor: 'var(--color-border)' }}
                                 />

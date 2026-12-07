@@ -52,6 +52,35 @@ test('customers growth auto-picks granularity when omitted', async () => {
     assert.equal(result.growth.length, 3, 'a 3-day window auto-selects day buckets');
 });
 
+test('customers comparison aligns previous registration buckets with the current period', async () => {
+    const calls = [];
+    const useCase = new GetCustomersUseCase({
+        getNewCustomers: async () => 3,
+        getCustomerBuyerStats: async () => ({ firstTimeBuyers: 2, repeatBuyers: 1 }),
+        getNewCustomersDaily: async (from) => {
+            calls.push(from);
+            return from.getTime() === FROM.getTime()
+                ? [{ day: '2026-11-01', new: 3 }]
+                : [{ day: '2026-10-29', new: 2 }];
+        },
+        getTopCustomers: async () => [],
+    });
+
+    const result = await useCase.execute({
+        from: FROM,
+        to: TO,
+        previousFrom: new Date('2026-10-28T18:30:00.000Z'),
+        previousTo: FROM,
+        granularity: 'day',
+        limit: 10,
+        compare: true,
+    });
+
+    assert.equal(calls.length, 2);
+    assert.equal(result.growth[0].new, 3);
+    assert.equal(result.previousGrowth[0].new, 2);
+});
+
 test('customers use case propagates repository errors', async () => {
     const useCase = new GetCustomersUseCase(
         repo({

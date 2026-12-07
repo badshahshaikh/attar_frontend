@@ -81,6 +81,8 @@ describe('empty detection', () => {
     it('detects a series with any non-zero value as non-empty', () => {
         expect(hasSeriesData([{ revenue: 0, orders: 0 }, { revenue: 10, orders: 0 }])).toBe(true);
         expect(hasSeriesData([{ new: 3 }], ['new'])).toBe(true);
+        expect(hasSeriesData([{ netRevenue: -5, orders: 0 }], ['netRevenue', 'orders'])).toBe(true);
+        expect(hasSeriesData([{ netRevenue: null }], ['netRevenue'])).toBe(false);
     });
 
     it('detects empty vs non-empty lists', () => {

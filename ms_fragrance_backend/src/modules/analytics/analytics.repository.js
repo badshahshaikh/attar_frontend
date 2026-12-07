@@ -484,18 +484,28 @@ function createAnalyticsRepository({ query }) {
         /** Best- or worst-selling products by quantity in qualifying orders. */
         async getProductSales(from, to, { limit, order }) {
             const direction = order === 'asc' ? 'ASC' : 'DESC';
+            const revenueDirection = order === 'asc' ? 'ASC' : 'DESC';
             const sql = `
+                WITH sales AS (
+                    SELECT
+                        oi.product_id,
+                        MAX(oi.product_name) AS name,
+                        SUM(oi.quantity)::int AS quantity,
+                        COALESCE(SUM(oi.line_total), 0)::numeric AS revenue
+                    FROM public.order_items oi
+                    JOIN public.orders o ON o.id = oi.order_id
+                    WHERE o.created_at >= $1 AND o.created_at < $2
+                      AND ${QUALIFYING_ORDER_SQL}
+                    GROUP BY oi.product_id
+                )
                 SELECT
-                    oi.product_id AS product_id,
-                    oi.product_name AS name,
-                    SUM(oi.quantity)::int AS quantity,
-                    COALESCE(SUM(oi.line_total), 0)::numeric AS revenue
-                FROM public.order_items oi
-                JOIN public.orders o ON o.id = oi.order_id
-                WHERE o.created_at >= $1 AND o.created_at < $2
-                  AND ${QUALIFYING_ORDER_SQL}
-                GROUP BY oi.product_id, oi.product_name
-                ORDER BY quantity ${direction}, revenue DESC, oi.product_id ASC
+                    COALESCE(p.id, s.product_id) AS product_id,
+                    COALESCE(s.name, p.name, 'Unknown') AS name,
+                    COALESCE(s.quantity, 0)::int AS quantity,
+                    COALESCE(s.revenue, 0)::numeric AS revenue
+                FROM public.products p
+                FULL OUTER JOIN sales s ON s.product_id = p.id
+                ORDER BY quantity ${direction}, revenue ${revenueDirection}, product_id ASC NULLS LAST
                 LIMIT $3
             `;
             try {
