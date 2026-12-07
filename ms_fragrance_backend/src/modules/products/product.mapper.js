@@ -5,6 +5,7 @@ const JSON_FIELDS = new Set([
 
 const FIELD_TO_COLUMN = {
     name: 'name',
+    sku: 'sku',
     category: 'category',
     fragranceType: 'fragrance_type',
     description: 'description',
@@ -29,7 +30,6 @@ const FIELD_TO_COLUMN = {
     slug: 'slug',
     imageUrl: 'image_url',
     imageUrls: 'image_urls',
-    sku: 'sku',
     salePrice: 'sale_price',
     status: 'status',
     weight: 'weight',
@@ -43,7 +43,7 @@ const FIELD_TO_COLUMN = {
 
 function toProduct(row) {
     return {
-        id: Number(row.id), name: row.name, category: row.category || 'Attar',
+        id: Number(row.id), name: row.name, sku: row.sku || '', category: row.category || 'Attar',
         fragranceType: row.fragrance_type || '', description: row.description || '',
         fullDescription: row.full_description || '', rating: Number(row.rating || 0),
         reviews: Number(row.reviews || 0), price: Number(row.price),
@@ -56,7 +56,6 @@ function toProduct(row) {
         featured: Boolean(row.featured), stockQuantity: Number(row.stock_quantity || 0),
         slug: row.slug || '', imageUrl: row.image_url || '',
         imageUrls: Array.isArray(row.image_urls) ? row.image_urls : [],
-        sku: row.sku || '',
         salePrice: row.sale_price === null || row.sale_price === undefined ? null : Number(row.sale_price),
         status: row.status || 'active',
         weight: row.weight === null || row.weight === undefined ? null : Number(row.weight),
@@ -73,6 +72,7 @@ function toProduct(row) {
 function toPersistenceValues(payload) {
     const values = [
         payload.name,
+        payload.sku || null,
         payload.category || 'Attar',
         payload.fragranceType || null,
         payload.description || null,
@@ -99,7 +99,6 @@ function toPersistenceValues(payload) {
         payload.slug || null,
         payload.imageUrl || null,
         Array.isArray(payload.imageUrls) ? payload.imageUrls : [],
-        payload.sku || null,
         payload.salePrice ?? null,
         payload.status || 'active',
         payload.weight ?? null,
@@ -113,6 +112,7 @@ function toPersistenceValues(payload) {
 
     const columns = [
         'name',
+        'sku',
         'category',
         'fragrance_type',
         'description',
@@ -137,7 +137,6 @@ function toPersistenceValues(payload) {
         'slug',
         'image_url',
         'image_urls',
-        'sku',
         'sale_price',
         'status',
         'weight',

@@ -155,6 +155,7 @@ export function buildBulkPayload(row, sizeKeys) {
 
     return {
         name: row.name,
+        sku: row.sku || '',
         brand: row.brand,
         fragranceType: row.fragranceType,
         category: row.category || 'Attar',

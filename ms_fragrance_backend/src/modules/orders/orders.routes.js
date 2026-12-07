@@ -1,13 +1,32 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import { authenticate } from '../../shared/middleware/authenticate.js';
 import { requireRole } from '../../shared/middleware/require-role.js';
 import { asyncHandler } from '../../shared/middleware/async-handler.js';
+
+const manualOrderLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+});
+
+const customerAddressesLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 120,
+});
 
 function createOrdersRouter(controller) {
     const router = express.Router();
     const requireAdmin = requireRole('admin');
 
     // Admin-only order management
+    router.post('/', manualOrderLimiter, authenticate, requireAdmin, asyncHandler(controller.createManual));
+    router.get(
+        '/customers/:id/addresses',
+        customerAddressesLimiter,
+        authenticate,
+        requireAdmin,
+        asyncHandler(controller.customerAddresses)
+    );
     router.get('/', authenticate, requireAdmin, asyncHandler(controller.list));
 
     // Status update. Registered before '/:id' so the more specific path is not

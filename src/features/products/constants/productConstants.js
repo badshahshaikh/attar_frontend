@@ -6,10 +6,11 @@
 
 export const SIZE_KEYS = ['3ml', '6ml', '12ml', '50ml', '100ml'];
 export const FRAGRANCE_FAMILIES = ['Oud', 'Musk', 'Amber', 'Shamama', 'Floral', 'French', 'Khas', 'Dehn Al Oud'];
-export const IMPORT_HEADERS = ['name', 'brand', 'fragranceType', '3ml', '6ml', '12ml', '50ml', '100ml'];
+export const IMPORT_HEADERS = ['name', 'sku', 'brand', 'fragranceType', '3ml', '6ml', '12ml', '50ml', '100ml'];
 
 export const EMPTY_PRODUCT = {
     name: '',
+    sku: '',
     category: 'Attar',
     fragranceType: '',
     brand: '',

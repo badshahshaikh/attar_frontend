@@ -55,8 +55,15 @@ function toCamelOrder(row) {
         // The stored address snapshot is already camelCase when it was built by
         // the service, but an address saved straight from a DB row is not.
         shippingAddress: normalizeShippingAddress(row.shipping_address),
+        billingAddress: normalizeShippingAddress(row.billing_address),
         notes: row.notes,
+        customerNote: row.customer_note || null,
         source: row.source,
+        discount: row.discount ?? 0,
+        tax: row.tax ?? 0,
+        paymentMethod: row.payment_method || null,
+        paymentReference: row.payment_reference || null,
+        shippingMethod: row.shipping_method || null,
         paymentStatus: row.payment_status || 'unpaid',
         razorpayOrderId: row.razorpay_order_id || null,
         razorpayPaymentId: row.razorpay_payment_id || null,

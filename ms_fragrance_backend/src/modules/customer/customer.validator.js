@@ -7,6 +7,9 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_ADDRESS_LENGTH = 200;
 const MAX_ITEMS_PER_ORDER = 50;
 const MAX_QUANTITY_PER_ITEM = 99;
+const MAX_ORDER_AMOUNT = 9999999999;
+const MANUAL_PAYMENT_METHODS = ['cod', 'upi', 'bank_transfer', 'online', 'cash', 'other'];
+const MANUAL_ORDER_STATUSES = ['placed', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled'];
 
 function requirePhone(value) {
     const digits = String(requireText(value, 'Phone number')).replace(/\D/g, '');
@@ -108,6 +111,12 @@ function validateOrderItems(items) {
             throw new ValidationError(`${label} quantity is too large`);
         }
 
+        const size = item.size === undefined || item.size === null
+            ? ''
+            : String(item.size).trim();
+        if (size.length > 100) {
+            throw new ValidationError(`${label} variant is too long`);
+        }
         const variantId = item.variantId === undefined || item.variantId === null || item.variantId === ''
             ? null
             : String(item.variantId).trim();
@@ -117,11 +126,83 @@ function validateOrderItems(items) {
 
         return {
             productId,
-            size: optionalText(item.size, 100) || '',
+            size,
             variantId,
             quantity,
         };
     });
+}
+
+function validateManualAddress(address, label) {
+    if (!address || typeof address !== 'object' || Array.isArray(address)) {
+        throw new ValidationError(`${label} address is required`);
+    }
+
+    return {
+        fullName: requireText(address.fullName, `${label} name`).slice(0, MAX_ADDRESS_LENGTH),
+        phone: requirePhone(address.phone),
+        line1: requireText(address.line1, `${label} address line`).slice(0, MAX_ADDRESS_LENGTH),
+        line2: optionalText(address.line2, MAX_ADDRESS_LENGTH),
+        city: requireText(address.city, `${label} city`).slice(0, MAX_ADDRESS_LENGTH),
+        state: requireText(address.state, `${label} state`).slice(0, MAX_ADDRESS_LENGTH),
+        postalCode: requirePostalCode(address.postalCode),
+        country: optionalText(address.country, 50) || 'India',
+    };
+}
+
+function validateManualOrder(body = {}) {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        throw new ValidationError('Request body must be an object');
+    }
+    const customerId = Number(body.customerId);
+    if (!Number.isInteger(customerId) || customerId <= 0) {
+        throw new ValidationError('Select a valid customer');
+    }
+
+    const amount = (value, label, fallback = 0) => {
+        const parsed = value === undefined || value === null || value === '' ? fallback : Number(value);
+        if (!Number.isFinite(parsed) || parsed < 0 || parsed > MAX_ORDER_AMOUNT) {
+            throw new ValidationError(`${label} must be a valid non-negative amount`);
+        }
+        return Number(parsed.toFixed(2));
+    };
+
+    const status = String(body.status || 'placed').trim().toLowerCase();
+    if (!MANUAL_ORDER_STATUSES.includes(status)) {
+        throw new ValidationError('Select a valid order status');
+    }
+
+    const paymentStatus = String(body.paymentStatus || 'unpaid').trim().toLowerCase();
+    if (!['unpaid', 'paid'].includes(paymentStatus)) {
+        throw new ValidationError('Select a valid payment status');
+    }
+
+    const paymentMethod = String(body.paymentMethod || 'other').trim().toLowerCase();
+    if (!MANUAL_PAYMENT_METHODS.includes(paymentMethod)) {
+        throw new ValidationError('Select a valid payment method');
+    }
+
+    const shippingAddress = validateManualAddress(body.shippingAddress, 'Shipping');
+    const billingAddress = body.billingAddress
+        ? validateManualAddress(body.billingAddress, 'Billing')
+        : shippingAddress;
+
+    return {
+        customerId,
+        shippingAddress,
+        billingAddress,
+        items: validateOrderItems(body.items),
+        discount: amount(body.discount, 'Discount'),
+        shipping: amount(body.shipping, 'Shipping'),
+        tax: amount(body.tax, 'Tax'),
+        status,
+        paymentStatus,
+        paymentMethod,
+        paymentReference: optionalText(body.paymentReference, 120),
+        shippingMethod: optionalText(body.shippingMethod, 100),
+        notes: optionalText(body.notes, 1000),
+        customerNote: optionalText(body.customerNote, 1000),
+    };
 }
 
 function validateCreateOrder(body) {
@@ -182,5 +263,6 @@ export {
   validateAddressPayload,
   validateAddressUpdate,
   validateCreateOrder,
-  validateGuestOrder
+  validateGuestOrder,
+  validateManualOrder
 };

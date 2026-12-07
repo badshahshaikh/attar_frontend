@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 
 const textFields = [
     ['name', 'Product name', true],
+    ['sku', 'SKU'],
     ['fragranceType', 'Fragrance family'],
     ['longevity', 'Longevity'],
     ['description', 'Short description'],

@@ -9,6 +9,7 @@ import {
     buildWhatsAppInvoiceUrl,
     saveBlob,
 } from '../../features/admin/orders/utils/invoiceShare';
+import ManualOrderModal from './components/ManualOrderModal';
 import '../../styles/admin/pages/orders.css';
 
 const STATUS_LABELS = {
@@ -73,6 +74,8 @@ export default function Orders() {
         const [page, setPage] = useState(1);
         const [loading, setLoading] = useState(true);
         const [error, setError] = useState('');
+        const [showCreateOrder, setShowCreateOrder] = useState(false);
+        const [notice, setNotice] = useState('');
 
         // View action state
         const [selectedOrder, setSelectedOrder] = useState(null);
@@ -139,6 +142,13 @@ export default function Orders() {
             } finally {
                 setDetailLoading(false);
             }
+        };
+
+        const handleManualOrderCreated = async (order) => {
+            setShowCreateOrder(false);
+            setNotice(`Order #${order.orderNumber} created successfully.`);
+            await load();
+            await handleView(order);
         };
 
         const closeView = () => {
@@ -332,6 +342,11 @@ export default function Orders() {
                 render: order => formatMoney(order.total),
             },
             {
+                key: 'source',
+                header: 'Source',
+                render: order => order.source === 'manual' ? 'Manual' : order.source === 'web' ? 'Website' : 'WhatsApp',
+            },
+            {
                 key: 'paymentStatus',
                 header: 'Payment',
                 render: order => (
@@ -374,7 +389,12 @@ export default function Orders() {
                     eyebrow="Sales"
                     title="Orders"
                     subtitle={`${pagination.totalOrders ?? data.orders.length} customer orders.`}
+                    actions={<button type="button" className="btn btn-primary" onClick={() => {
+                        setNotice('');
+                        setShowCreateOrder(true);
+                    }}>Create order</button>}
                 />
+                {notice && <div className="admin-alert admin-alert-success">{notice}</div>}
                 <DataTable
                     ariaLabel="Orders"
                     columns={columns}
@@ -564,6 +584,17 @@ export default function Orders() {
                                             <p className="order-modal-muted">No shipping address on record.</p>
                                         )}
                                     </div>
+                                    {detail.billingAddress && (
+                                        <div className="order-modal-section">
+                                            <h3>Billing address</h3>
+                                            <p>
+                                                {detail.billingAddress.fullName}<br />
+                                                {detail.billingAddress.line1}<br />
+                                                {detail.billingAddress.city}, {detail.billingAddress.state} {detail.billingAddress.postalCode}<br />
+                                                {detail.billingAddress.country}
+                                            </p>
+                                        </div>
+                                    )}
                                 </div>
 
                                 <div className="order-modal-section">
@@ -600,9 +631,22 @@ export default function Orders() {
 
                                 <div className="order-modal-totals">
                                     <div><span>Subtotal</span><strong>{formatMoney(detail.subtotal)}</strong></div>
+                                    {Number(detail.discount) > 0 && <div><span>Discount</span><strong>−{formatMoney(detail.discount)}</strong></div>}
                                     <div><span>Shipping</span><strong>{formatMoney(detail.shipping)}</strong></div>
+                                    {Number(detail.tax) > 0 && <div><span>Tax</span><strong>{formatMoney(detail.tax)}</strong></div>}
                                     <div className="order-modal-total"><span>Total</span><strong>{formatMoney(detail.total)}</strong></div>
                                 </div>
+                                {(detail.paymentMethod || detail.paymentReference || detail.shippingMethod || detail.customerNote || detail.source) && (
+                                    <div className="order-modal-section">
+                                        <h3>Order information</h3>
+                                        {detail.source && <p>Source: {detail.source === 'manual' ? 'Manual order' : detail.source}</p>}
+                                        {detail.paymentMethod && <p>Payment method: {detail.paymentMethod}</p>}
+                                        {detail.paymentReference && <p>Payment reference: {detail.paymentReference}</p>}
+                                        {detail.shippingMethod && <p>Shipping method: {detail.shippingMethod}</p>}
+                                        {detail.customerNote && <p>Customer note: {detail.customerNote}</p>}
+                                        {detail.notes && <p>Internal notes: {detail.notes}</p>}
+                                    </div>
+                                )}
 
                                 <div className="order-modal-dates">
                                     <span>Placed: {formatDateTime(detail.orderDate)}</span>
@@ -614,6 +658,12 @@ export default function Orders() {
                         ) : null}
                     </div>
                 </div>
+            )}
+            {showCreateOrder && (
+                <ManualOrderModal
+                    onClose={() => setShowCreateOrder(false)}
+                    onCreated={handleManualOrderCreated}
+                />
             )}
         </section>
         );

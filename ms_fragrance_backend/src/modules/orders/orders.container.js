@@ -4,6 +4,7 @@ import GetOrdersUseCase from './application/use-cases/GetOrdersUseCase.js';
 import GetOrderByIdUseCase from './application/use-cases/GetOrderByIdUseCase.js';
 import UpdateOrderStatusUseCase from './application/use-cases/UpdateOrderStatusUseCase.js';
 import GenerateInvoiceUseCase from './application/use-cases/GenerateInvoiceUseCase.js';
+import CreateManualOrderUseCase from './application/use-cases/CreateManualOrderUseCase.js';
 
 /**
  * OrdersContainer - Dependency injection container for the admin orders module
@@ -22,12 +23,14 @@ import GenerateInvoiceUseCase from './application/use-cases/GenerateInvoiceUseCa
  */
 function createOrdersContainer(dependencies = {}) {
     const orderRepository = dependencies.orderRepository;
+    const customerService = dependencies.customerService;
 
     // Application layer (use cases)
     const getOrdersUseCase = new GetOrdersUseCase(orderRepository);
     const getOrderByIdUseCase = new GetOrderByIdUseCase(orderRepository);
     const updateOrderStatusUseCase = new UpdateOrderStatusUseCase(orderRepository);
     const generateInvoiceUseCase = new GenerateInvoiceUseCase(orderRepository);
+    const createManualOrderUseCase = new CreateManualOrderUseCase({ customerService, orderRepository });
 
     // Presentation layer
     const ordersController = createOrdersController({
@@ -35,6 +38,7 @@ function createOrdersContainer(dependencies = {}) {
         getOrderByIdUseCase,
         updateOrderStatusUseCase,
         generateInvoiceUseCase,
+        createManualOrderUseCase,
     });
 
     const ordersRouter = createOrdersRouter(ordersController);
@@ -44,7 +48,8 @@ function createOrdersContainer(dependencies = {}) {
         getOrdersUseCase,
         getOrderByIdUseCase,
         updateOrderStatusUseCase,
-        generateInvoiceUseCase
+        generateInvoiceUseCase,
+        createManualOrderUseCase,
     });
 }
 

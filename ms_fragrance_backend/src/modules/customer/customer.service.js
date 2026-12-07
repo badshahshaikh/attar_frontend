@@ -156,17 +156,31 @@ function createCustomerService({ addressRepository, orderRepository, razorpayKey
     // client), stock is reserved atomically inside orderRepository.create, and
     // the unique order_number is retried on the rare collision. `userId` may be
     // null for guests — the orders table allows it so no account is required.
-    async function persistOrder(userId, { address, contactName, contactPhone, notes, source, items }) {
-        const products = await orderRepository.findProductsByIds(
+    async function persistOrder(userId, {
+        address, billingAddress, contactName, contactPhone, notes, customerNote, source,
+        items, products: suppliedProducts, discount = 0, tax = 0, shippingAmount, paymentMethod, paymentReference,
+        shippingMethod, status = 'placed', paymentStatus = 'unpaid',
+    }) {
+        const products = suppliedProducts || await orderRepository.findProductsByIds(
             [...new Set(items.map((item) => item.productId))]
         );
 
         const lines = buildLines(items, products);
-        const subtotal = Number(
+        const calculatedSubtotal = Number(
             lines.reduce((sum, line) => sum + line.lineTotal, 0).toFixed(2)
         );
-        const shipping = subtotal > FREE_SHIPPING_THRESHOLD ? 0 : FLAT_SHIPPING_CHARGE;
-        const total = Number((subtotal + shipping).toFixed(2));
+        if (discount > calculatedSubtotal) {
+            throw new AppError('Discount cannot exceed the product subtotal', 400, 'INVALID_DISCOUNT');
+        }
+        const subtotal = calculatedSubtotal;
+        const shipping = shippingAmount === undefined
+            ? (subtotal > FREE_SHIPPING_THRESHOLD ? 0 : FLAT_SHIPPING_CHARGE)
+            : shippingAmount;
+        const total = Number((subtotal - discount + shipping + tax).toFixed(2));
+
+        if (!Number.isFinite(total) || total < 0) {
+            throw new AppError('Order total is invalid', 400, 'INVALID_TOTAL');
+        }
 
         // order_number is unique, so retry on the rare collision.
         for (let attempt = 0; attempt < ORDER_NUMBER_ATTEMPTS; attempt += 1) {
@@ -174,13 +188,22 @@ function createCustomerService({ addressRepository, orderRepository, razorpayKey
                 const order = await orderRepository.create(userId, {
                     orderNumber: buildOrderNumber(),
                     address,
+                    billingAddress,
                     contactName: contactName || address.fullName,
                     contactPhone: contactPhone || address.phone,
                     notes,
+                    customerNote,
                     source,
                     lines,
                     subtotal,
                     shipping,
+                    discount,
+                    tax,
+                    paymentMethod,
+                    paymentReference,
+                    shippingMethod,
+                    status,
+                    paymentStatus,
                     total,
                 });
 
@@ -386,6 +409,52 @@ function createCustomerService({ addressRepository, orderRepository, razorpayKey
                 notes: payload.notes,
                 source: payload.source,
                 items: payload.items,
+            });
+        },
+
+        async createManualOrder(customerId, payload) {
+            const customer = await orderRepository.findCustomerForManualOrder(customerId);
+
+            if (!customer) {
+                throw new AppError('Select an existing customer', 404, 'CUSTOMER_NOT_FOUND');
+            }
+
+            const productRows = await orderRepository.findProductsByIds(
+                [...new Set(payload.items.map((item) => item.productId))]
+            );
+            const productsById = new Map(productRows.map((product) => [Number(product.id), product]));
+
+            for (const item of payload.items) {
+                const product = productsById.get(item.productId);
+                const variants = Array.isArray(product?.sizes) ? product.sizes.map(String) : [];
+                const pricedVariants = product?.size_pricing && typeof product.size_pricing === 'object'
+                    ? Object.keys(product.size_pricing)
+                    : [];
+                const availableVariants = variants.length ? variants : pricedVariants;
+
+                if (!product || (availableVariants.length && !availableVariants.includes(item.size))) {
+                    throw new AppError('Select a valid product variant', 400, 'INVALID_VARIANT');
+                }
+            }
+
+            return persistOrder(customerId, {
+                address: payload.shippingAddress,
+                billingAddress: payload.billingAddress,
+                products: productRows,
+                contactName: payload.shippingAddress.fullName,
+                contactPhone: payload.shippingAddress.phone,
+                notes: payload.notes,
+                customerNote: payload.customerNote,
+                source: 'manual',
+                items: payload.items,
+                discount: payload.discount,
+                tax: payload.tax,
+                shippingAmount: payload.shipping,
+                paymentMethod: payload.paymentMethod,
+                paymentReference: payload.paymentReference,
+                shippingMethod: payload.shippingMethod,
+                status: payload.status,
+                paymentStatus: payload.paymentStatus,
             });
         },
 

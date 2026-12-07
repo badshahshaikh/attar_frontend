@@ -1,4 +1,5 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import { authenticate } from '../../shared/middleware/authenticate.js';
 import { requireRole } from '../../shared/middleware/require-role.js';
 import { asyncHandler } from '../../shared/middleware/async-handler.js';
@@ -7,9 +8,15 @@ import { upload } from './product.upload.js';
 function createProductRouter(controller) {
   const router = express.Router();
   const requireAdmin = requireRole('admin');
+  const productAdminLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 300,
+    message: { error: 'Too many product management requests. Please try again later.' },
+    validate: { forwardedHeader: false },
+  });
   router.get('/', asyncHandler((req, res) => controller.list(req, res, false)));
-  router.get('/admin', authenticate, requireAdmin, asyncHandler((req, res) => controller.list(req, res, true)));
-  router.get('/admin/:id', authenticate, requireAdmin, asyncHandler((req, res) => controller.getById(req, res, true)));
+  router.get('/admin', productAdminLimiter, authenticate, requireAdmin, asyncHandler((req, res) => controller.list(req, res, true)));
+  router.get('/admin/:id', productAdminLimiter, authenticate, requireAdmin, asyncHandler((req, res) => controller.getById(req, res, true)));
   router.get('/brands', controller.brands);
   router.get('/fragrance-families', controller.fragranceFamilies);
   router.post(

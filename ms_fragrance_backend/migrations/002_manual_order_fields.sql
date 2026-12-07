@@ -1,0 +1,15 @@
+ALTER TABLE public.orders
+    ADD COLUMN IF NOT EXISTS billing_address JSONB,
+    ADD COLUMN IF NOT EXISTS customer_note TEXT,
+    ADD COLUMN IF NOT EXISTS discount NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS tax NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS payment_method VARCHAR(50),
+    ADD COLUMN IF NOT EXISTS payment_reference TEXT,
+    ADD COLUMN IF NOT EXISTS shipping_method TEXT;
+
+ALTER TABLE public.products
+    ADD COLUMN IF NOT EXISTS sku VARCHAR(64);
+
+CREATE UNIQUE INDEX IF NOT EXISTS products_sku_lower_uniq
+    ON public.products (LOWER(sku))
+    WHERE sku IS NOT NULL;
