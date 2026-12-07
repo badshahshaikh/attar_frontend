@@ -66,7 +66,12 @@ function parseIstDate(value, field) {
     if (month < 1 || month > 12 || day < 1 || day > 31) {
         throw new ValidationError(`${field} is not a valid calendar date`);
     }
-    return istDayStartUtc(year, month - 1, day);
+    const parsed = istDayStartUtc(year, month - 1, day);
+    const parts = toIstParts(parsed);
+    if (parts.year !== year || parts.month !== month - 1 || parts.day !== day) {
+        throw new ValidationError(`${field} is not a valid calendar date`);
+    }
+    return parsed;
 }
 
 /**
