@@ -1,5 +1,5 @@
 import React from 'react';
-import { IndianRupee, ShoppingBag, ReceiptText, Clock } from 'lucide-react';
+import { IndianRupee, ShoppingBag, ReceiptText, Clock, Users, Package, Boxes, UserPlus } from 'lucide-react';
 import { formatCurrency } from './analyticsMappers';
 import { CardError } from './DashboardCard';
 
@@ -28,7 +28,16 @@ export default function SummaryCards({ resource, compare }) {
     if (loading) {
         return (
             <div className="admin-summary dash-summary" aria-hidden="true">
-                {['Revenue', 'Orders', 'Average order value', 'Pending fulfilment'].map((label) => (
+                {[
+                    'Revenue',
+                    'Orders',
+                    'Average order value',
+                    'Pending fulfilment',
+                    'Registered customers',
+                    'Products',
+                    'Items sold',
+                    'New customers',
+                ].map((label) => (
                     <div key={label} className="dash-kpi dash-kpi--skeleton">
                         <div className="dash-kpi__top">
                             <span className="dash-kpi__label">{label}</span>
@@ -54,6 +63,10 @@ export default function SummaryCards({ resource, compare }) {
         { label: 'Orders', value: current.totalOrders, delta: change.totalOrders, icon: ShoppingBag },
         { label: 'Average order value', value: formatCurrency(current.averageOrderValue), delta: change.averageOrderValue, icon: ReceiptText },
         { label: 'Pending fulfilment', value: current.pendingOrders, delta: change.pendingOrders, icon: Clock, tone: 'pending' },
+        { label: 'Registered customers', value: current.customers, icon: Users },
+        { label: 'Products', value: current.products, icon: Package },
+        { label: 'Items sold', value: current.itemsSold, delta: change.itemsSold, icon: Boxes },
+        { label: 'New customers', value: current.newCustomers, delta: change.newCustomers, icon: UserPlus },
     ];
 
     return (

@@ -21,17 +21,18 @@ import { logger } from '../../shared/logging/logger.js';
  *
  *     payment_status = 'paid' AND status <> 'cancelled'
  *
+ * `orders.total` is the payable order amount: subtotal - discount + shipping
+ * + tax. Revenue therefore includes shipping and tax and reflects discounts.
  * Net revenue  = SUM(total) of qualifying orders in the window
  *                minus SUM(return_refunds.amount) whose refunded_at is in window.
  * Gross revenue = SUM(total) of qualifying orders (before refunds).
  * Average order value = gross qualifying revenue / qualifying order count
  *                (0 when there are no qualifying orders).
  *
- * Rationale: `orders.total` already equals subtotal + shipping (there is no
- * tax/discount column), so no further adjustment is needed. Unpaid orders are
- * never revenue; cancelled orders are excluded even if a payment was captured
- * (treated as a data-entry correction). Refunds are subtracted in the period
- * the refund was recorded (refunded_at), which may differ from the sale period.
+ * Unpaid orders are never revenue; cancelled orders are excluded even if a
+ * payment was captured (treated as a data-entry correction). Refunds are
+ * subtracted in the period the refund was recorded (refunded_at), which may
+ * differ from the sale period.
  * The revenue series endpoint uses the same QUALIFYING_ORDER_SQL, so its daily
  * points sum to the summary's grossRevenue for the same window.
  *
