@@ -211,3 +211,20 @@ test('SEO_TITLE_MAX and META_DESCRIPTION_MAX constants are sane', () => {
     assert.equal(SEO_TITLE_MAX, 60);
     assert.equal(META_DESCRIPTION_MAX, 160);
 });
+
+test('validateSeoSettings requires https for canonical/og/twitter image when provided', () => {
+    let threw = false;
+    try {
+        validateSeoSettings({
+            page_type: 'homepage',
+            route_path: '/',
+            canonical_url: 'http://example.com/page',
+            og_image: 'http://example.com/image.png',
+            twitter_image: 'http://example.com/tw.png',
+        });
+    } catch (error) {
+        threw = true;
+        assert.ok(error.details.some((e) => String(e).includes('https')), 'expected https validation detail');
+    }
+    assert.ok(threw, 'expected http URLs to be rejected');
+});

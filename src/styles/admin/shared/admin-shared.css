@@ -130,3 +130,23 @@
   margin-top: auto;
   font-size: .85rem;
 }
+/* SEO / form helpers */
+.admin-field-error { color: var(--color-error, #b42318); font-size: 13px; margin-top: 4px; line-height: 1.4; }
+.admin-field-hint { color: var(--color-text-muted); font-size: 12px; margin-top: 4px; line-height: 1.4; }
+.admin-notice-card { border: 1px solid var(--color-border); background: var(--color-bg-secondary); padding: 14px 16px; border-radius: var(--radius-sm); margin-bottom: 16px; display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.admin-notice-card p { margin: 4px 0 0; color: var(--color-text-secondary); font-size: 13px; }
+.admin-notice-card h3 { margin: 0; font-size: 14px; color: var(--color-text-primary); }
+.admin-modal-overlay { position: fixed; inset: 0; background: var(--admin-overlay-soft, rgba(26,24,23,0.35)); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 400; }
+.admin-modal { width: min(100%, 520px); background: var(--color-bg-primary); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 20px; box-shadow: var(--shadow-subtle); }
+.admin-modal-header h2 { margin: 0; font-size: 1.1rem; color: var(--color-text-primary); }
+.admin-modal-text { margin: 12px 0 0; color: var(--color-text-secondary); font-size: 14px; line-height: 1.6; }
+.admin-modal-actions { margin-top: 18px; display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.btn-danger { background: #b42318; color: #fff; border: 1px solid #b42318; }
+.btn-danger:hover:not(:disabled) { opacity: 0.92; }
+.btn-danger:disabled, .btn-outline:disabled, .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+.admin-product-picker { position: relative; }
+.admin-product-results { border: 1px solid var(--color-border); background: var(--color-bg-primary); border-radius: var(--radius-sm); margin-top: 6px; max-height: 220px; overflow-y: auto; }
+.admin-product-result { width: 100%; text-align: left; padding: 10px 12px; background: transparent; border: 0; border-bottom: 1px solid var(--color-border); color: var(--color-text-primary); font-size: 13px; cursor: pointer; }
+.admin-product-result:last-child { border-bottom: 0; }
+.admin-product-result:hover, .admin-product-result:focus { background: var(--color-bg-secondary); outline: none; }
+.admin-product-result-muted { color: var(--color-text-muted); font-size: 12px; margin-left: 6px; }
