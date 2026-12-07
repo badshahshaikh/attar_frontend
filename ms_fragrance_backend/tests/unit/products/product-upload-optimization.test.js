@@ -253,7 +253,7 @@ test('cleans up an orphaned object when storage returns an unusable result', asy
 test('a database failure during product save rejects cleanly and never deletes the previous image', async () => {
     const storage = createFakeStorage();
     const repository = {
-        findImageById: async () => ({
+        findById: async () => ({
             image_url: 'https://storage.test/product-images/previous.png',
             image_urls: ['https://storage.test/product-images/gallery.png'],
         }),
@@ -350,5 +350,4 @@ test('controller keeps the existing 502 response and never emits an imageUrl on 
     assert.deepEqual(res.body, { error: 'Image upload failed' });
     assert.equal('imageUrl' in res.body, false, 'no URL reaches the client, so no wrong DB URL can be saved');
 });
-
 

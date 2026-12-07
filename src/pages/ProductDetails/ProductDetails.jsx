@@ -141,8 +141,12 @@ const ProductDetails = () => {
 
     const variants = Array.isArray(product.variants) ? product.variants : [];
     const selectedVariant = variants.find((variant) => String(variant.id) === String(selectedVariantId));
-    const stockProduct = selectedVariant
-        ? { status: product.status, inStock: product.inStock && selectedVariant.status === 'active', stockQuantity: selectedVariant.stockQuantity }
+    const stockProduct = variants.length > 0
+        ? {
+            status: product.status,
+            inStock: Boolean(selectedVariant && product.inStock && selectedVariant.status === 'active'),
+            stockQuantity: selectedVariant?.stockQuantity || 0,
+        }
         : product;
 
     // A product is sellable only when it is flagged in stock AND has a positive

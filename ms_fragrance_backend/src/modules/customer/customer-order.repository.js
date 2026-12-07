@@ -446,7 +446,13 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                                 );
                             }
 
-                            const available = Number(product.stock_quantity) || 0;
+                            const selectedVariant = line.variantId
+                                ? (Array.isArray(product.variants) ? product.variants : [])
+                                    .find((variant) => String(variant.id) === String(line.variantId))
+                                : null;
+                            const available = Number(
+                                selectedVariant ? selectedVariant.stockQuantity : product.stock_quantity
+                            ) || 0;
                             throw new AppError(
                                 `Sorry, "${product.name}" has only ${available} unit${available === 1 ? '' : 's'} left`,
                                 409,

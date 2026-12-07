@@ -52,3 +52,6 @@ Product payloads may include `sku`, `salePrice`, `status`, `weight`,
 an arbitrary JSON object; `options` is an array of `{name, values}`; and
 `variants` is an array of sellable variant objects. Checkout accepts an
 optional `variantId` alongside the existing legacy `size` and `quantity`.
+Public product lists and product-detail reads expose only active products;
+admin catalog browsing uses the authenticated `/api/products/admin` routes so
+inactive and draft products remain manageable.

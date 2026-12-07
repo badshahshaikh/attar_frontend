@@ -57,7 +57,8 @@ export default function Products() {
             const result = await fetchProducts({
                 page,
                 limit: 10,
-                search
+                search,
+                admin: true,
             });
 
             setData(result);
