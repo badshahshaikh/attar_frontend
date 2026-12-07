@@ -37,6 +37,25 @@ export async function fetchOrders({
     return parseResponse(response);
 }
 
+export async function createManualOrder(payload) {
+    const response = await fetch(`${API_URL}/api/orders`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+    });
+
+    return parseResponse(response);
+}
+
+export async function fetchCustomerOrderAddresses(customerId) {
+    const response = await fetch(`${API_URL}/api/orders/customers/${customerId}/addresses`, {
+        credentials: 'include',
+    });
+
+    return parseResponse(response);
+}
+
 /**
  * Fetch one order with items and shipping address for the View action.
  */

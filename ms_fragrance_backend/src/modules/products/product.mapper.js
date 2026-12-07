@@ -2,6 +2,7 @@ const JSON_FIELDS = new Set(['size_pricing', 'sizes', 'top_notes', 'heart_notes'
 
 const FIELD_TO_COLUMN = {
     name: 'name',
+    sku: 'sku',
     category: 'category',
     fragranceType: 'fragrance_type',
     description: 'description',
@@ -30,7 +31,7 @@ const FIELD_TO_COLUMN = {
 
 function toProduct(row) {
     return {
-        id: Number(row.id), name: row.name, category: row.category || 'Attar',
+        id: Number(row.id), name: row.name, sku: row.sku || '', category: row.category || 'Attar',
         fragranceType: row.fragrance_type || '', description: row.description || '',
         fullDescription: row.full_description || '', rating: Number(row.rating || 0),
         reviews: Number(row.reviews || 0), price: Number(row.price),
@@ -50,6 +51,7 @@ function toProduct(row) {
 function toPersistenceValues(payload) {
     const values = [
         payload.name,
+        payload.sku || null,
         payload.category || 'Attar',
         payload.fragranceType || null,
         payload.description || null,
@@ -80,6 +82,7 @@ function toPersistenceValues(payload) {
 
     const columns = [
         'name',
+        'sku',
         'category',
         'fragrance_type',
         'description',

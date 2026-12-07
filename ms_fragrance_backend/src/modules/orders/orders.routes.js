@@ -8,6 +8,8 @@ function createOrdersRouter(controller) {
     const requireAdmin = requireRole('admin');
 
     // Admin-only order management
+    router.post('/', authenticate, requireAdmin, asyncHandler(controller.createManual));
+    router.get('/customers/:id/addresses', authenticate, requireAdmin, asyncHandler(controller.customerAddresses));
     router.get('/', authenticate, requireAdmin, asyncHandler(controller.list));
 
     // Status update. Registered before '/:id' so the more specific path is not

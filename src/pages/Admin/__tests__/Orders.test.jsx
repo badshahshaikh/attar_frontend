@@ -2,13 +2,26 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 
 vi.mock('../../../services/adminOrderService', () => ({
+    createManualOrder: vi.fn(),
     fetchOrders: vi.fn(),
     fetchOrderDetails: vi.fn(),
+    fetchCustomerOrderAddresses: vi.fn(),
     updateOrderStatus: vi.fn(),
     downloadInvoice: vi.fn(),
 }));
+vi.mock('../../../services/adminUserService', () => ({
+    createCustomer: vi.fn(),
+    fetchCustomers: vi.fn(),
+}));
+vi.mock('../../../services/productService', () => ({
+    fetchProductFacets: vi.fn(),
+    fetchProducts: vi.fn(),
+}));
 
 import * as orderService from '../../../services/adminOrderService';
+import { fetchCustomerOrderAddresses } from '../../../services/adminOrderService';
+import { fetchCustomers } from '../../../services/adminUserService';
+import { fetchProductFacets, fetchProducts } from '../../../services/productService';
 import Orders from '../Orders';
 
 const makeOrder = (overrides = {}) => ({
@@ -69,6 +82,10 @@ describe('Orders admin page', () => {
         vi.clearAllMocks();
         orderService.fetchOrders.mockResolvedValue(listPayload);
         orderService.fetchOrderDetails.mockResolvedValue({ order: detailOrder });
+        fetchCustomerOrderAddresses.mockResolvedValue({ addresses: [] });
+        fetchCustomers.mockResolvedValue({ customers: [] });
+        fetchProductFacets.mockResolvedValue({ categories: [] });
+        fetchProducts.mockResolvedValue({ products: [] });
     });
 
     afterEach(() => {
@@ -197,5 +214,14 @@ describe('Orders admin page', () => {
 
         await screen.findByRole('dialog', { name: 'Order details' });
         expect(orderService.fetchOrderDetails).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens the manual order workflow from the Orders page', async () => {
+        renderPage();
+        await screen.findByText('#ORD-1001');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Create order' }));
+
+        expect(await screen.findByRole('dialog', { name: 'Create manual order' })).toBeInTheDocument();
     });
 });

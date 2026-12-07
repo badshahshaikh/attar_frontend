@@ -31,6 +31,14 @@ export function parseProductPayload(body) {
         'Product name'
     );
 
+    if (payload.sku !== undefined && payload.sku !== null) {
+        payload.sku = String(payload.sku).trim();
+        if (payload.sku.length > 64) {
+            throw new ValidationError('SKU must be 64 characters or fewer');
+        }
+        payload.sku = payload.sku || null;
+    }
+
     payload.brand = requireText(
         payload.brand,
         'Brand'
@@ -392,6 +400,13 @@ export function parsePartialProductPayload(body) {
     if (body.name !== undefined) {
         setField('name', requireText(body.name, 'Product name'));
     }
+    if (body.sku !== undefined) {
+        const sku = body.sku === null ? null : String(body.sku).trim();
+        if (sku && sku.length > 64) {
+            throw new ValidationError('SKU must be 64 characters or fewer');
+        }
+        setField('sku', sku || null);
+    }
     if (body.brand !== undefined) {
         setField('brand', requireText(body.brand, 'Brand'));
     }
@@ -507,4 +522,3 @@ export function parsePartialProductPayload(body) {
 
     return payload;
 }
-

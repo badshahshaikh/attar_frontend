@@ -8,6 +8,7 @@ export function buildProductWhere(filters) {
     builder.addSearch(
         [
             'name',
+            'sku',
             'description',
             'brand',
             'fragrance_type',

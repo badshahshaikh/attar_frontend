@@ -25,6 +25,7 @@ function toAdminOrder(row) {
         contactPhone: row.contact_phone || '',
         status: row.status,
         paymentStatus: row.payment_status || 'unpaid',
+        source: row.source || 'whatsapp',
         subtotal: row.subtotal,
         shipping: row.shipping,
         total: row.total,
@@ -41,7 +42,13 @@ function toAdminOrderDetail(row) {
         ...toAdminOrder(row),
         shippingAddress: normalizeShippingAddress(row.shipping_address),
         notes: row.notes || null,
-        source: row.source || null,
+        customerNote: row.customer_note || null,
+        billingAddress: normalizeShippingAddress(row.billing_address),
+        discount: row.discount ?? 0,
+        tax: row.tax ?? 0,
+        paymentMethod: row.payment_method || null,
+        paymentReference: row.payment_reference || null,
+        shippingMethod: row.shipping_method || null,
         items: (row.items || []).map(toCamelOrderItem)
     };
 }

@@ -1,12 +1,56 @@
 import { parseOrderListQuery, parseOrderIdParam, parseOrderStatusUpdate } from './orders.validator.js';
 import { logger } from '../../shared/logging/logger.js';
+import { validateManualOrder } from '../customer/customer.validator.js';
 
 /**
  * Orders controller - Presentation layer for the admin orders endpoints.
  * Mirrors the users/products controller conventions.
  */
-function createOrdersController({ getOrdersUseCase, getOrderByIdUseCase, updateOrderStatusUseCase, generateInvoiceUseCase }) {
+function createOrdersController({
+    getOrdersUseCase,
+    getOrderByIdUseCase,
+    updateOrderStatusUseCase,
+    generateInvoiceUseCase,
+    createManualOrderUseCase,
+}) {
     return {
+        async createManual(req, res) {
+            let payload;
+            try {
+                payload = validateManualOrder(req.body);
+            } catch (error) {
+                return res.status(400).json({ error: error.message });
+            }
+
+            try {
+                const order = await createManualOrderUseCase.execute(payload);
+                return res.status(201).json({ order });
+            } catch (error) {
+                logger.error('[MANUAL_ORDER_CREATE_ERROR]', { errorMessage: error.message });
+                const statusCode = error.statusCode || 500;
+                const message = error.isOperational ? error.message : 'Failed to create order';
+                return res.status(statusCode).json({ error: message });
+            }
+        },
+
+        async customerAddresses(req, res) {
+            const id = parseOrderIdParam(req.params.id);
+            if (!id) {
+                return res.status(400).json({ error: 'Customer ID must be a positive integer' });
+            }
+
+            try {
+                const addresses = await createManualOrderUseCase.getCustomerAddresses(id);
+                if (!addresses) return res.status(404).json({ error: 'Customer not found' });
+                return res.json({ addresses });
+            } catch (error) {
+                logger.error('[MANUAL_ORDER_ADDRESSES_ERROR]', { customerId: id, errorMessage: error.message });
+                return res.status(error.statusCode || 500).json({
+                    error: error.isOperational ? error.message : 'Failed to fetch customer addresses',
+                });
+            }
+        },
+
         async list(req, res) {
             try {
                 const filters = parseOrderListQuery(req.query);

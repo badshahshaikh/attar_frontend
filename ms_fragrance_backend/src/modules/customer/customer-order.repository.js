@@ -3,7 +3,9 @@ import AppError from '../../core/errors/AppError.js';
 
 const ORDER_COLUMNS = `id, order_number, status, subtotal, shipping, total,
     contact_name, contact_phone, shipping_address, notes, source,
-    payment_status, razorpay_order_id, razorpay_payment_id, created_at, updated_at`;
+    billing_address, discount, tax, payment_method, payment_reference,
+    shipping_method, customer_note, payment_status, razorpay_order_id,
+    razorpay_payment_id, created_at, updated_at`;
 
 const ITEM_COLUMNS = `id, order_id, product_id, product_name, size, quantity, unit_price, line_total`;
 
@@ -13,10 +15,20 @@ function createCustomerOrderRepository({ query, withTransaction }) {
         // always read from the database, never from the request.
         async findProductsByIds(ids) {
             const result = await query(
-                'SELECT id, name, price, size_pricing, in_stock, stock_quantity FROM public.products WHERE id = ANY($1::bigint[])',
+                'SELECT id, name, price, size_pricing, sizes, in_stock, stock_quantity FROM public.products WHERE id = ANY($1::bigint[])',
                 [ids]
             );
             return result.rows;
+        },
+
+        async findCustomerForManualOrder(id) {
+            const result = await query(
+                `SELECT id, full_name, email, phone
+                 FROM public.users
+                 WHERE id = $1 AND role = 'customer'`,
+                [id]
+            );
+            return result.rows[0] || null;
         },
 
         async list(userId, limit = 50) {
@@ -255,7 +267,7 @@ function createCustomerOrderRepository({ query, withTransaction }) {
             const result = await query(
                 `SELECT o.id, o.order_number, o.user_id, o.status, o.payment_status,
                         o.subtotal, o.shipping, o.total,
-                        o.contact_name, o.contact_phone, o.created_at, o.updated_at,
+                        o.contact_name, o.contact_phone, o.source, o.created_at, o.updated_at,
                         o.delivered_at,
                         u.full_name, u.email, u.phone
                  FROM public.orders o
@@ -278,8 +290,9 @@ function createCustomerOrderRepository({ query, withTransaction }) {
         async findByIdAdmin(id) {
             const result = await query(
                 `SELECT o.id, o.order_number, o.user_id, o.status, o.payment_status,
-                        o.subtotal, o.shipping, o.total,
-                        o.contact_name, o.contact_phone, o.shipping_address, o.notes, o.source,
+                        o.subtotal, o.shipping, o.total, o.discount, o.tax,
+                        o.payment_method, o.payment_reference, o.shipping_method, o.customer_note,
+                        o.contact_name, o.contact_phone, o.shipping_address, o.billing_address, o.notes, o.source,
                         o.created_at, o.updated_at, o.delivered_at,
                         u.full_name, u.email, u.phone
                  FROM public.orders o
@@ -355,7 +368,12 @@ function createCustomerOrderRepository({ query, withTransaction }) {
             return this.findByIdAdmin(id);
         },
 
-        async create(userId, { orderNumber, address, contactName, contactPhone, notes, source, lines, subtotal, shipping, total }) {
+        async create(userId, {
+            orderNumber, address, billingAddress, contactName, contactPhone, notes,
+            customerNote, source, lines, subtotal, shipping, total, discount = 0, tax = 0,
+            paymentMethod = null, paymentReference = null, shippingMethod = null,
+            status = 'placed', paymentStatus = 'unpaid',
+        }) {
             try {
                 return await withTransaction(async (client) => {
                     // Atomically reserve stock BEFORE inserting the order. Each
@@ -417,13 +435,17 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                     const inserted = await client.query(
                         `INSERT INTO public.orders
                             (order_number, user_id, status, subtotal, shipping, total,
-                             contact_name, contact_phone, shipping_address, notes, source)
-                         VALUES ($1,$2,'placed',$3,$4,$5,$6,$7,$8::jsonb,$9,$10)
+                             contact_name, contact_phone, shipping_address, notes, source,
+                             billing_address, discount, tax, payment_method, payment_reference,
+                             shipping_method, customer_note, payment_status)
+                         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12::jsonb,$13,$14,$15,$16,$17,$18,$19)
                          RETURNING ${ORDER_COLUMNS}`,
                         [
-                            orderNumber, userId, subtotal, shipping, total,
-                            contactName, contactPhone, JSON.stringify(address),
-                            notes, source,
+                            orderNumber, userId, status, subtotal, shipping, total,
+                            contactName, contactPhone, JSON.stringify(address), notes, source,
+                            billingAddress ? JSON.stringify(billingAddress) : null,
+                            discount, tax, paymentMethod, paymentReference, shippingMethod,
+                            customerNote, paymentStatus,
                         ]
                     );
 

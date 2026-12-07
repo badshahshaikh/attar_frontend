@@ -52,7 +52,8 @@ function createContainer(dependencies = {}) {
 
     // Admin orders module — reuses the existing customer order repository
     const ordersContainer = createOrdersContainer({
-        orderRepository: customerContainer.orderRepository
+        orderRepository: customerContainer.orderRepository,
+        customerService: customerContainer.customerService,
     });
 
     // Admin returns module — own tables, same query/transaction plumbing
