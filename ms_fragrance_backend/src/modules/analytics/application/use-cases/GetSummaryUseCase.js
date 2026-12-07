@@ -69,6 +69,7 @@ class GetSummaryUseCase {
             // Order counts (ALL orders)
             totalOrders: counts.totalOrders,
             pendingOrders: counts.pendingOrders,
+            newOrders: counts.newOrders || 0,
             processingOrders: counts.processingOrders || 0,
             awaitingPaymentOrders: counts.awaitingPaymentOrders,
             awaitingPaymentAmount: round2(counts.awaitingPaymentAmount),

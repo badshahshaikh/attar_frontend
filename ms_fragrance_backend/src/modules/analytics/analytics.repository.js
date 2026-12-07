@@ -39,6 +39,8 @@ import { logger } from '../../shared/logging/logger.js';
  * ── Order-status definitions (summary) ─────────────────────────────────────
  * All counts are over the window (created_at in [from, to)):
  *   totalOrders           — every order in the window.
+ *   newOrders             — status = 'placed' (any payment state).
+ *   processingOrders      — status IN ('confirmed','packed') (any payment state).
  *   pendingOrders         — PAID orders awaiting fulfilment:
  *                           payment_status = 'paid'
  *                           AND status IN ('placed','confirmed','packed').
@@ -94,6 +96,7 @@ function createAnalyticsRepository({ query }) {
                         WHERE payment_status = 'paid'
                           AND status IN ('placed','confirmed','packed')
                     )::int AS pending_orders,
+                    COUNT(*) FILTER (WHERE status = 'placed')::int AS new_orders,
                     COUNT(*) FILTER (WHERE status IN ('confirmed','packed'))::int AS processing_orders,
                     COUNT(*) FILTER (
                         WHERE payment_status = 'unpaid' AND status <> 'cancelled'
@@ -113,6 +116,7 @@ function createAnalyticsRepository({ query }) {
                 return {
                     totalOrders: toNumber(row.total_orders),
                     pendingOrders: toNumber(row.pending_orders),
+                    newOrders: toNumber(row.new_orders),
                     processingOrders: toNumber(row.processing_orders),
                     awaitingPaymentOrders: toNumber(row.awaiting_payment_orders),
                     awaitingPaymentAmount: toNumber(row.awaiting_payment_amount),
@@ -141,6 +145,7 @@ function createAnalyticsRepository({ query }) {
                         WHERE payment_status = 'paid'
                           AND status IN ('placed','confirmed','packed')
                     )::int AS pending_orders,
+                    COUNT(*) FILTER (WHERE status = 'placed')::int AS new_orders,
                     COUNT(*) FILTER (WHERE status IN ('confirmed','packed'))::int AS processing_orders,
                     COUNT(*) FILTER (
                         WHERE payment_status = 'unpaid' AND status <> 'cancelled'
@@ -196,6 +201,7 @@ function createAnalyticsRepository({ query }) {
                     orderCounts: {
                         totalOrders: toNumber(row.total_orders),
                         pendingOrders: toNumber(row.pending_orders),
+                        newOrders: toNumber(row.new_orders),
                         processingOrders: toNumber(row.processing_orders),
                         awaitingPaymentOrders: toNumber(row.awaiting_payment_orders),
                         awaitingPaymentAmount: toNumber(row.awaiting_payment_amount),
@@ -459,7 +465,7 @@ function createAnalyticsRepository({ query }) {
                   AND o.user_id IS NOT NULL
                   AND ${QUALIFYING_ORDER_SQL}
                 GROUP BY o.user_id, u.full_name
-                ORDER BY revenue DESC, orders DESC, o.user_id ASC
+                ORDER BY orders DESC, revenue DESC, o.user_id ASC
                 LIMIT $3
             `;
             try {

@@ -29,6 +29,7 @@ test('top customers never selects password_hash and is limited by bind', async (
     const { sql, values } = queries[0];
     assert.ok(!/password_hash/.test(sql), 'no auth material selected');
     assert.ok(/LIMIT \$3/.test(sql), 'limit is a bind parameter');
+    assert.ok(/ORDER BY orders DESC, revenue DESC/.test(sql), 'customers with the most orders rank first');
     assert.equal(values[2], 10);
 });
 
@@ -71,6 +72,7 @@ test('order counts: pending is paid-only and awaiting payment is unpaid non-canc
         /payment_status = 'unpaid' AND status <> 'cancelled'/.test(sql),
         'awaitingPayment requires unpaid + not cancelled'
     );
+    assert.ok(/status = 'placed'\)::int AS new_orders/.test(sql), 'new orders are placed orders');
     assert.ok(/SUM\(total\) FILTER/.test(sql), 'awaitingPaymentAmount sums total');
 });
 
@@ -85,6 +87,7 @@ test('summary metrics combine counts, revenue, refunds and new customers in one 
     assert.ok(/refunded_at >= \$1/.test(sql), 'refunds included');
     assert.ok(/returned_orders/.test(sql) && /refunded_returns/.test(sql), 'return and refund counts included');
     assert.ok(/processing_orders/.test(sql), 'processing status included');
+    assert.ok(/new_orders/.test(sql), 'new-order count included');
     assert.ok(/role = 'customer'/.test(sql), 'new customer count included');
     assert.ok(/payment_status = 'paid' AND status <> 'cancelled'/.test(sql), 'same qualifying rule');
 });

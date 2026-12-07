@@ -37,7 +37,7 @@ test('summary computes net revenue, AOV and catalog totals', async () => {
     // Order counts (ALL orders)
     assert.equal(result.current.totalOrders, 45);
     assert.equal(result.current.pendingOrders, 5);
-    assert.equal(result.current.processingOrders, 0, 'legacy repository doubles default new fields safely');
+    assert.equal(result.current.processingOrders, 3);
     assert.equal(result.current.awaitingPaymentOrders, 2);
     assert.equal(result.current.awaitingPaymentAmount, 1500);
     assert.equal(result.current.shippedOrders, 4);
@@ -66,6 +66,7 @@ test('summary uses the single merged metrics query when the repository provides 
                 orderCounts: {
                     totalOrders: 3,
                     pendingOrders: 1,
+                    newOrders: 1,
                     processingOrders: 1,
                     awaitingPaymentOrders: 0,
                     awaitingPaymentAmount: 0,
@@ -94,6 +95,7 @@ test('summary uses the single merged metrics query when the repository provides 
     assert.equal(result.current.netRevenue, 900);
     assert.equal(result.current.newCustomers, 4);
     assert.equal(result.current.processingOrders, 1);
+    assert.equal(result.current.newOrders, 1);
     assert.equal(result.current.returnedOrders, 1);
     assert.equal(result.current.refundedReturns, 2);
     assert.equal(result.current.customers, 10);

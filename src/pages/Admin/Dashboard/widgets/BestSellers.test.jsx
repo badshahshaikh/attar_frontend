@@ -23,7 +23,7 @@ describe('BestSellers', () => {
         });
 
         expect(screen.getByRole('heading', { name: 'Lowest-selling products' })).toBeInTheDocument();
-        expect(screen.getByText('Unsold product')).toBeInTheDocument();
+        expect(screen.getAllByText('Unsold product').length).toBeGreaterThan(0);
         expect(screen.queryByText('Popular product')).not.toBeInTheDocument();
     });
 });

@@ -75,3 +75,29 @@ test('analytics errors are never cached', async () => {
     assert.equal(first.statusCode, 500);
     assert.equal(second.statusCode, 500);
 });
+
+test('trend controllers pass previous windows when comparison is enabled', async () => {
+    let revenueInput;
+    let customerInput;
+    const controller = createAnalyticsController({
+        getSummaryUseCase: { execute: async () => ({}) },
+        getRevenueUseCase: { execute: async (input) => { revenueInput = input; return {}; } },
+        getOrderStatusUseCase: { execute: async () => ({}) },
+        getCustomersUseCase: { execute: async (input) => { customerInput = input; return {}; } },
+        getProductsUseCase: { execute: async () => ({}) },
+        getRefundsUseCase: { execute: async () => ({}) },
+        cache: createAnalyticsCache({ ttlSeconds: 0 }),
+    });
+    const req = { query: { range: 'last7', compare: 'true' } };
+
+    await controller.revenue(req, response());
+    await controller.customers(req, response());
+
+    for (const input of [revenueInput, customerInput]) {
+        assert.equal(input.compare, true);
+        assert.ok(input.previousFrom instanceof Date);
+        assert.ok(input.previousTo instanceof Date);
+        assert.equal(input.previousTo.getTime(), input.from.getTime());
+        assert.equal(input.to.getTime() - input.from.getTime(), input.previousTo.getTime() - input.previousFrom.getTime());
+    }
+});

@@ -42,7 +42,7 @@ export default function SummaryCards({ resource, compare }) {
         return (
             <div className="admin-summary dash-summary" aria-hidden="true">
                 {[
-                    'Revenue',
+                    'Net revenue',
                     'Orders',
                     'Average order value',
                     'Pending fulfilment',
@@ -50,6 +50,7 @@ export default function SummaryCards({ resource, compare }) {
                     'Products',
                     'Items sold',
                     'New customers',
+                    'New orders',
                     'Processing orders',
                     'Shipped orders',
                     'Delivered orders',
@@ -79,26 +80,35 @@ export default function SummaryCards({ resource, compare }) {
     const period = formatPeriod(data.range);
 
     const cards = [
-        { label: 'Revenue', value: formatCurrency(current.netRevenue), delta: change.netRevenue, icon: IndianRupee },
+        { label: 'Net revenue', value: formatCurrency(current.netRevenue), delta: change.netRevenue, icon: IndianRupee },
         { label: 'Orders', value: current.totalOrders, delta: change.totalOrders, icon: ShoppingBag },
         { label: 'Average order value', value: formatCurrency(current.averageOrderValue), delta: change.averageOrderValue, icon: ReceiptText },
-        { label: 'Pending fulfilment', value: current.pendingOrders, delta: change.pendingOrders, icon: Clock, tone: 'pending' },
-        { label: 'Registered customers', value: current.customers, icon: Users },
-        { label: 'Products', value: current.products, icon: Package },
+        { label: 'Pending fulfilment', value: current.pendingOrders, delta: change.pendingOrders, icon: Clock, tone: 'pending', lowerIsBetter: true },
+        { label: 'Registered customers', value: current.customers, icon: Users, pointInTime: true },
+        { label: 'Products', value: current.products, icon: Package, pointInTime: true },
         { label: 'Items sold', value: current.itemsSold, delta: change.itemsSold, icon: Boxes },
         { label: 'New customers', value: current.newCustomers, delta: change.newCustomers, icon: UserPlus },
+        { label: 'New orders', value: current.newOrders, delta: change.newOrders, icon: ShoppingBag },
         { label: 'Processing orders', value: current.processingOrders, delta: change.processingOrders, icon: Clock },
         { label: 'Shipped orders', value: current.shippedOrders, delta: change.shippedOrders, icon: Truck },
         { label: 'Delivered orders', value: current.completedOrders, delta: change.completedOrders, icon: CheckCircle2 },
-        { label: 'Cancelled orders', value: current.cancelledOrders, delta: change.cancelledOrders, icon: XCircle },
-        { label: 'Awaiting payment', value: current.awaitingPaymentOrders, delta: change.awaitingPaymentOrders, icon: ReceiptText },
-        { label: 'Returned orders', value: current.returnedOrders, delta: change.returnedOrders, icon: RotateCcw },
+        { label: 'Cancelled orders', value: current.cancelledOrders, delta: change.cancelledOrders, icon: XCircle, lowerIsBetter: true },
+        {
+            label: 'Awaiting payment',
+            value: current.awaitingPaymentOrders,
+            delta: change.awaitingPaymentOrders,
+            icon: ReceiptText,
+            lowerIsBetter: true,
+            detail: `${formatCurrency(current.awaitingPaymentAmount)} due`,
+        },
+        { label: 'Returned orders', value: current.returnedOrders, delta: change.returnedOrders, icon: RotateCcw, lowerIsBetter: true },
         {
             label: 'Refunds issued',
             value: formatCurrency(current.refunds),
             delta: change.refunds,
             icon: IndianRupee,
             detail: `${current.refundedReturns ?? 0} refunds`,
+            lowerIsBetter: true,
         },
     ];
 
@@ -107,6 +117,7 @@ export default function SummaryCards({ resource, compare }) {
             {cards.map((card) => {
                 const Icon = card.icon;
                 const showDelta = compare && card.delta !== null && card.delta !== undefined;
+                const deltaIsBad = card.lowerIsBetter ? card.delta > 0 : card.delta < 0;
                 return (
                     <div
                         key={card.label}
@@ -125,11 +136,11 @@ export default function SummaryCards({ resource, compare }) {
                         </strong>
                         {card.detail ? <span className="dash-kpi__detail">{card.detail}</span> : null}
                         {showDelta ? (
-                            <em className={`dash-delta ${card.delta < 0 ? 'dash-delta--down' : 'dash-delta--up'}`}>
+                            <em className={`dash-delta ${deltaIsBad ? 'dash-delta--down' : 'dash-delta--up'}`}>
                                 {card.delta > 0 ? '+' : ''}{card.delta}% vs previous
                             </em>
                         ) : (
-                            <em className="dash-delta dash-delta--period">{period}</em>
+                            <em className="dash-delta dash-delta--period">{card.pointInTime ? 'Current total' : period}</em>
                         )}
                     </div>
                 );
