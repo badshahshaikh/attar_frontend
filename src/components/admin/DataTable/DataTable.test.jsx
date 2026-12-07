@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import DataTable from './DataTable';
 
 const columns = [
@@ -123,5 +123,84 @@ describe('DataTable', () => {
 
         expect(screen.getByText('Alpha is editing')).toBeInTheDocument();
         expect(screen.queryByText('₹100')).not.toBeInTheDocument();
+    });
+
+    it('supports nested accessors, formatting, and configurable column visibility', () => {
+        const configuredColumns = [
+            { key: 'customer.name', header: 'Customer', accessor: 'customer.name' },
+            { key: 'amount', header: 'Amount', format: (value) => `₹${value}` },
+            { key: 'status', header: 'Status', visible: false },
+        ];
+        render(
+            <DataTable
+                columns={configuredColumns}
+                rows={[{ id: 1, customer: { name: 'Jordan' }, amount: 125, status: 'Active' }]}
+                allowColumnVisibility
+            />
+        );
+
+        expect(screen.getByText('Jordan')).toBeInTheDocument();
+        expect(screen.getByText('₹125')).toBeInTheDocument();
+        expect(screen.queryByRole('columnheader', { name: 'Status' })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByText('Columns'));
+        fireEvent.click(screen.getByLabelText('Status'));
+        expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
+    });
+
+    it('debounces server search and includes configured searchable columns', () => {
+        vi.useFakeTimers();
+        const onSearchChange = vi.fn();
+        render(
+            <DataTable
+                columns={[
+                    { key: 'name', header: 'Name', searchable: true },
+                    { key: 'email', header: 'Email' },
+                ]}
+                rows={[]}
+                onSearchChange={onSearchChange}
+                searchDebounceMs={300}
+            />
+        );
+
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'alex' } });
+        act(() => { vi.advanceTimersByTime(299); });
+        expect(onSearchChange).not.toHaveBeenCalled();
+        act(() => { vi.advanceTimersByTime(1); });
+        expect(onSearchChange).toHaveBeenCalledWith('alex', ['name']);
+        act(() => { vi.advanceTimersByTime(600); });
+        expect(onSearchChange).toHaveBeenCalledTimes(1);
+        fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+        act(() => { vi.advanceTimersByTime(300); });
+        expect(onSearchChange).toHaveBeenLastCalledWith('', ['name']);
+
+        vi.useRealTimers();
+    });
+
+    it('sorts configured columns and exposes server pagination controls', () => {
+        const onSortChange = vi.fn();
+        const onPageChange = vi.fn();
+        const onPageSizeChange = vi.fn();
+        render(
+            <DataTable
+                columns={[{ key: 'name', header: 'Name', sortable: true }]}
+                rows={rows}
+                sorting={{ key: 'name', direction: 'asc' }}
+                onSortChange={onSortChange}
+                paginationState={{ currentPage: 2, pageSize: 10, totalRecords: 25, totalPages: 3 }}
+                onPageChange={onPageChange}
+                onPageSizeChange={onPageSizeChange}
+                pageSizeOptions={[10, 25]}
+            />
+        );
+
+        const nameHeader = screen.getByRole('columnheader', { name: /Name/ });
+        expect(nameHeader).toHaveAttribute('aria-sort', 'ascending');
+        fireEvent.click(screen.getByRole('button', { name: /Name/ }));
+        expect(onSortChange).toHaveBeenCalledWith({ key: 'name', direction: 'desc' });
+        expect(screen.getByText('25 records · Page 2 of 3')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'First' }));
+        expect(onPageChange).toHaveBeenCalledWith(1);
+        fireEvent.change(screen.getByLabelText('Rows per page'), { target: { value: '25' } });
+        expect(onPageSizeChange).toHaveBeenCalledWith(25);
     });
 });

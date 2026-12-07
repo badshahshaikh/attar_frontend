@@ -2,6 +2,7 @@
     overflow-x: auto;
     background: var(--color-white);
     border: 1px solid var(--color-border);
+    border-radius: var(--admin-radius);
 }
 
 .admin-table {
@@ -41,6 +42,115 @@
             }
         }
     }
+}
+
+.admin-table-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+    text-transform: inherit;
+    letter-spacing: inherit;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+        color: var(--admin-accent);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--admin-accent);
+        outline-offset: 3px;
+    }
+}
+
+.admin-data-table-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+}
+
+.admin-data-table-search {
+    display: grid;
+    gap: 6px;
+    min-width: min(100%, 280px);
+
+    > label {
+        color: var(--color-text-muted);
+        font-size: .75rem;
+    }
+
+    > div {
+        display: flex;
+        gap: 8px;
+    }
+
+    input {
+        min-width: 0;
+        width: 100%;
+    }
+}
+
+.admin-data-table-columns {
+    position: relative;
+
+    > summary {
+        padding: 8px 12px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--admin-radius);
+        background: var(--color-white);
+        cursor: pointer;
+    }
+
+    > div {
+        position: absolute;
+        right: 0;
+        z-index: 5;
+        display: grid;
+        gap: 8px;
+        min-width: 180px;
+        padding: 12px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--admin-radius);
+        background: var(--color-white);
+        box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+    }
+
+    label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: .82rem;
+    }
+}
+
+.admin-data-table-pagination--controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.admin-data-table-page-size,
+.admin-data-table-page-buttons {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.admin-data-table-page-buttons {
+    flex-wrap: wrap;
+}
+
+.admin-data-table-page-size {
+    font-size: .82rem;
 }
 
 .admin-product-cell {

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import PageHeader from '../../components/admin/PageHeader';
 import DataTable from '../../components/admin/DataTable/DataTable';
 import CustomerForm from '../../components/admin/CustomerForm';
@@ -40,6 +40,7 @@ export default function Customers() {
     const [sortBy, setSortBy] = useState('createdAt');
     const [sortDirection, setSortDirection] = useState('desc');
     const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(10);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
@@ -50,30 +51,34 @@ export default function Customers() {
     const [detailLoading, setDetailLoading] = useState(false);
     const [orderData, setOrderData] = useState({ orders: [], pagination: {} });
     const [orderPage, setOrderPage] = useState(1);
+    const listRequestId = useRef(0);
 
     const load = useCallback(async () => {
+        const requestId = ++listRequestId.current;
         try {
             const result = await fetchCustomers({
                 page,
-                limit: 10,
+                limit: pageSize,
                 search,
                 status,
                 sortBy,
                 sortDirection
             });
-            setData(result);
+            if (requestId === listRequestId.current) setData(result);
         } catch (loadError) {
-            setError(
-                loadError.status === 401
-                    ? 'Your session has expired.'
-                    : loadError.status === 403
-                        ? 'You do not have permission to view customers.'
-                        : 'Unable to load customers.'
-            );
+            if (requestId === listRequestId.current) {
+                setError(
+                    loadError.status === 401
+                        ? 'Your session has expired.'
+                        : loadError.status === 403
+                            ? 'You do not have permission to view customers.'
+                            : 'Unable to load customers.'
+                );
+            }
         } finally {
-            setLoading(false);
+            if (requestId === listRequestId.current) setLoading(false);
         }
-    }, [page, search, status, sortBy, sortDirection]);
+    }, [page, pageSize, search, status, sortBy, sortDirection]);
 
     useEffect(() => { load(); }, [load]);
 
@@ -156,15 +161,18 @@ export default function Customers() {
         {
             key: 'fullName',
             header: 'Name',
+            sortable: true,
+            sortKey: 'name',
+            searchable: true,
             render: (customer) => (
                 <button className="customer-name-link" type="button" onClick={() => openDetails(customer)}>
                     {customer.fullName || '-'}
                 </button>
             )
         },
-        { key: 'email', header: 'Email', render: (customer) => customer.email || '-' },
-        { key: 'phone', header: 'Phone', render: (customer) => customer.phone || '-' },
-        { key: 'registeredAt', header: 'Created Date', render: (customer) => formatDate(customer.registeredAt) },
+        { key: 'email', header: 'Email', searchable: true, render: (customer) => customer.email || '-' },
+        { key: 'phone', header: 'Phone', searchable: true, render: (customer) => customer.phone || '-' },
+        { key: 'registeredAt', header: 'Created Date', sortable: true, sortKey: 'createdAt', render: (customer) => formatDate(customer.registeredAt) },
         {
             key: 'status',
             header: 'Status',
@@ -201,22 +209,40 @@ export default function Customers() {
                 error=""
                 emptyTitle="No customers found"
                 emptyMessage="Try another search or filter."
+                searchValue={search}
+                searchLabel="Search customers"
+                searchPlaceholder="Search by name, email or phone..."
+                onSearchChange={(nextSearch) => {
+                    prepareListChange();
+                    setPage(1);
+                    setSearch(nextSearch);
+                }}
+                sorting={{ key: sortBy, direction: sortDirection }}
+                onSortChange={({ key, direction }) => {
+                    prepareListChange();
+                    setPage(1);
+                    setSortBy(key);
+                    setSortDirection(direction);
+                }}
+                allowColumnVisibility
+                paginationState={{
+                    currentPage: pagination.page || page,
+                    pageSize: pagination.limit || pageSize,
+                    totalRecords: pagination.totalCustomers ?? data.customers.length,
+                    totalPages: pagination.totalPages,
+                }}
+                pageSizeOptions={[10, 25, 50]}
+                onPageChange={(nextPage) => {
+                    prepareListChange();
+                    setPage(nextPage);
+                }}
+                onPageSizeChange={(nextPageSize) => {
+                    prepareListChange();
+                    setPage(1);
+                    setPageSize(nextPageSize);
+                }}
                 toolbar={(
                     <div className="admin-toolbar">
-                        <div className="admin-search">
-                            <label htmlFor="customer-search">Search customers</label>
-                            <input
-                                id="customer-search"
-                                type="search"
-                                value={search}
-                                onChange={(event) => {
-                                    prepareListChange();
-                                    setPage(1);
-                                    setSearch(event.target.value);
-                                }}
-                                placeholder="Search by name, email or phone..."
-                            />
-                        </div>
                         <label className="admin-field">
                             <span>Status</span>
                             <select value={status} onChange={(event) => { prepareListChange(); setPage(1); setStatus(event.target.value); }}>
@@ -225,31 +251,6 @@ export default function Customers() {
                                 <option value="inactive">Inactive</option>
                             </select>
                         </label>
-                        <label className="admin-field">
-                            <span>Sort by</span>
-                            <select value={sortBy} onChange={(event) => { prepareListChange(); setSortBy(event.target.value); }}>
-                                <option value="createdAt">Creation date</option>
-                                <option value="name">Name</option>
-                            </select>
-                        </label>
-                        <label className="admin-field">
-                            <span>Direction</span>
-                            <select value={sortDirection} onChange={(event) => { prepareListChange(); setSortDirection(event.target.value); }}>
-                                <option value="desc">Descending</option>
-                                <option value="asc">Ascending</option>
-                            </select>
-                        </label>
-                    </div>
-                )}
-                pagination={(
-                    <div className="admin-pagination">
-                        <button className="btn btn-outline btn-small" disabled={!pagination.hasPreviousPage || loading} onClick={() => { prepareListChange(); setPage((value) => value - 1); }}>
-                            Previous
-                        </button>
-                        <span>Page {pagination.page || page} of {pagination.totalPages || 1}</span>
-                        <button className="btn btn-outline btn-small" disabled={!pagination.hasNextPage || loading} onClick={() => { prepareListChange(); setPage((value) => value + 1); }}>
-                            Next
-                        </button>
                     </div>
                 )}
             />
