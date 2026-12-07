@@ -12,6 +12,12 @@ const ProductCard = ({ product }) => {
     const { dispatch } = useCart();
     const inWishlist = isInWishlist(product.id);
     const available = isProductAvailable(product);
+    const startingVariant = (product.variants || []).find(
+        (variant) => variant.status === 'active' && Number(variant.stockQuantity) > 0
+    );
+    const displayedPrice = startingVariant
+        ? (startingVariant.salePrice ?? startingVariant.price)
+        : (product.salePrice ?? product.price);
 
     // Same cart item shape and default size selection as ProductDetails.handleAddToCart
     const handleAddToCart = (e) => {
@@ -23,8 +29,11 @@ const ProductCard = ({ product }) => {
             return;
         }
 
+        const selectedVariant = startingVariant;
         const selectedSize = product.sizes[0] || '';
-        const currentPrice = product.sizePricing[selectedSize] || product.price || 0;
+        const currentPrice = selectedVariant
+            ? (selectedVariant.salePrice ?? selectedVariant.price)
+            : (product.sizePricing[selectedSize] ?? product.salePrice ?? product.price ?? 0);
 
         dispatch({
             type: 'ADD_TO_CART',
@@ -32,12 +41,14 @@ const ProductCard = ({ product }) => {
                 productId: product.id,
                 name: product.name,
                 size: selectedSize,
+                variantId: selectedVariant?.id || null,
+                variantOptions: selectedVariant?.optionValues || {},
                 quantity: 1,
                 price: currentPrice,
                 total: currentPrice,
                 image: product.imageUrl,
-                inStock: product.inStock,
-                stockQuantity: product.stockQuantity
+                inStock: selectedVariant ? product.inStock && product.status !== 'inactive' : product.inStock,
+                stockQuantity: selectedVariant ? selectedVariant.stockQuantity : product.stockQuantity
             }
         });
     };
@@ -108,7 +119,7 @@ const ProductCard = ({ product }) => {
 
             <div className="product-info">
                 <div className="product-meta">
-                    <span className="product-type">{product.fragranceType}</span>
+                    <span className="product-type">{product.fragranceType || product.category}</span>
                     <div className="product-rating">
                         <Star size={12} fill="currentColor" strokeWidth={0} className="star-icon" />
                         <span>{product.rating}</span>
@@ -123,16 +134,19 @@ const ProductCard = ({ product }) => {
 
                 <div className="product-price-row">
                     <div className="product-price">
-                        <span className="current-price">₹{product.price.toLocaleString()}</span>
-                        {product.originalPrice && (
-                            <span className="original-price">₹{product.originalPrice.toLocaleString()}</span>
+                        <span className="current-price">₹{Number(displayedPrice).toLocaleString()}</span>
+                        {(product.originalPrice || product.salePrice) && (
+                            <span className="original-price">₹{Number(product.originalPrice ?? product.price).toLocaleString()}</span>
                         )}
                     </div>
                 </div>
 
                 <div className="product-sizes">
-                    {product.sizes.map(size => (
+                    {(product.sizes || []).map(size => (
                         <span key={size} className="size-pill">{size}</span>
+                    ))}
+                    {(product.options || []).map((option) => (
+                        <span key={option.name} className="size-pill">{option.name}</span>
                     ))}
                 </div>
 

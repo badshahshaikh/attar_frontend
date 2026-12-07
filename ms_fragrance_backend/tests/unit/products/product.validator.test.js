@@ -17,6 +17,42 @@ test('normalizes a valid PUT payload without dropping product fields', () => {
     assert.deepEqual(payload.sizePricing, { '3ml': 99 });
 });
 
+test('allows generic products without fragrance fields and normalizes configurable variants', () => {
+    const payload = parseProductPayload({
+        name: 'Cotton Shirt',
+        brand: 'Example',
+        category: 'Clothing',
+        price: '500',
+        attributes: { fabric: 'Cotton', fit: 'Regular' },
+        options: [{ name: 'Size', values: ['S', 'M'] }],
+        variants: [{
+            id: 'shirt-s-black',
+            sku: 'SH-S-BLK',
+            optionValues: { Size: 'S', Color: 'Black' },
+            price: '500',
+            stockQuantity: '4',
+        }],
+    });
+    assert.equal(payload.fragranceType, '');
+    assert.deepEqual(payload.attributes, { fabric: 'Cotton', fit: 'Regular' });
+    assert.equal(payload.variants[0].price, 500);
+    assert.equal(payload.variants[0].stockQuantity, 4);
+    assert.equal(payload.variants[0].status, 'active');
+});
+
+test('rejects malformed or duplicate generic variants', () => {
+    assert.throws(() => parseProductPayload({
+        name: 'Product', brand: 'Example', price: 10, options: 'Size',
+    }), /options must be an array/);
+    assert.throws(() => parseProductPayload({
+        name: 'Product', brand: 'Example', price: 10,
+        variants: [
+            { id: 'same', optionValues: {}, price: 10 },
+            { id: 'same', optionValues: {}, price: 10 },
+        ],
+    }), /Variant IDs must be unique/);
+});
+
 test('rejects invalid product ids before a repository call', () => {
     assert.equal(parseProductIdParam('7'), 7);
     assert.equal(parseProductIdParam('0'), null);

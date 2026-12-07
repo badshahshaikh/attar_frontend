@@ -57,3 +57,15 @@ test('validateCreateOrder defaults the source to whatsapp', () => {
     assert.equal(validateCreateOrder({ items }).addressId, null);
     assert.throws(() => validateCreateOrder({ items, addressId: 'abc' }), /valid saved address/i);
 });
+
+test('validateCreateOrder supports simple products and identifies a variant without a legacy size', () => {
+    const simple = validateCreateOrder({ items: [{ productId: 7, quantity: 1 }] });
+    const variant = validateCreateOrder({
+        items: [{ productId: 8, variantId: 'shirt-s-black', quantity: 2 }],
+    });
+
+    assert.equal(simple.items[0].size, '');
+    assert.equal(simple.items[0].variantId, null);
+    assert.equal(variant.items[0].size, '');
+    assert.equal(variant.items[0].variantId, 'shirt-s-black');
+});

@@ -513,7 +513,7 @@ export default function BulkProducts() {
         setLoadingProducts(true);
         setFeedback({ type: '', message: '' });
         try {
-            const result = await fetchProducts({ limit: 200 });
+            const result = await fetchProducts({ limit: 200, admin: true });
             const products = result.products || result;
             const loaded = products.map(p => {
                 const r = rowFromProduct(p);

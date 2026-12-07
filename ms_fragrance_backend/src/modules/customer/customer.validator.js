@@ -108,9 +108,17 @@ function validateOrderItems(items) {
             throw new ValidationError(`${label} quantity is too large`);
         }
 
+        const variantId = item.variantId === undefined || item.variantId === null || item.variantId === ''
+            ? null
+            : String(item.variantId).trim();
+        if (variantId && variantId.length > 100) {
+            throw new ValidationError(`${label} variant is invalid`);
+        }
+
         return {
             productId,
-            size: requireText(item.size, `${label} size`),
+            size: optionalText(item.size, 100) || '',
+            variantId,
             quantity,
         };
     });

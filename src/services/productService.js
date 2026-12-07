@@ -47,7 +47,8 @@ export async function fetchProducts({
     minPrice,
     maxPrice,
     sizes,
-    inStockOnly
+    inStockOnly,
+    admin = false
 } = {}) {
     try {
         const params = new URLSearchParams();
@@ -122,7 +123,8 @@ export async function fetchProducts({
         const query = params.toString();
 
         const response = await fetch(
-            `${API_URL}/api/products${query ? `?${query}` : ''}`
+            `${API_URL}/api/products${admin ? '/admin' : ''}${query ? `?${query}` : ''}`,
+            { credentials: 'include' }
         );
 
         if (!response.ok) {
@@ -230,9 +232,12 @@ export async function fetchProductFacets() {
 /**
  * Fetch a single product by ID from the backend API
  */
-export async function fetchProductById(id) {
+export async function fetchProductById(id, { admin = false } = {}) {
     try {
-        const response = await fetch(`${API_URL}/api/products/${id}`);
+        const response = await fetch(
+            `${API_URL}/api/products/${admin ? `admin/${id}` : id}`,
+            { credentials: 'include' }
+        );
         if (!response.ok) {
             throw new Error(`HTTP error! status: ${response.status}`);
         }

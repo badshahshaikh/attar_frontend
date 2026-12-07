@@ -2,18 +2,47 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { toPersistenceValues, toProduct } from '../../../src/modules/products/product.mapper.js';
 
-test('maps normalized API payloads to the 25 repository values in column order', () => {
+test('maps normalized API payloads to the 35 repository values in column order', () => {
     const values = toPersistenceValues({
         name: 'Verification Attar', price: 99, brand: 'Surrati', fragranceType: 'Oud',
         sizePricing: { '3ml': 99 }, sizes: ['3ml'], topNotes: [], heartNotes: [], baseNotes: [],
     });
-    assert.equal(values.length, 25);
+    assert.equal(values.length, 35);
     assert.equal(values[0], 'Verification Attar');
     assert.equal(values[2], 'Oud');
     assert.equal(values[7], 99);
     assert.equal(values[9], JSON.stringify({ '3ml': 99 }));
     assert.equal(values[23], null);
     assert.equal(values[24], JSON.stringify([]));
+    assert.equal(values[25], null);
+    assert.equal(values[27], 'active');
+    assert.equal(values[30], JSON.stringify({}));
+    assert.equal(values[33], JSON.stringify([]));
+    assert.equal(values[34], JSON.stringify([]));
+});
+
+test('maps generic product metadata and variants to and from database columns', () => {
+    const values = toPersistenceValues({
+        name: 'Cotton Shirt',
+        price: 500,
+        brand: 'Example',
+        attributes: { fabric: 'Cotton' },
+        options: [{ name: 'Size', values: ['S', 'M'] }],
+        variants: [{ id: 'shirt-s-black', sku: 'SH-S-BLK', optionValues: { Size: 'S', Color: 'Black' }, price: 500, stockQuantity: 3 }],
+    });
+    const product = toProduct({
+        id: 8,
+        name: 'Cotton Shirt',
+        price: 500,
+        attributes: JSON.parse(values[31]),
+        options: JSON.parse(values[33]),
+        variants: JSON.parse(values[34]),
+        status: 'active',
+    });
+    assert.deepEqual(product.attributes, { fabric: 'Cotton' });
+    assert.deepEqual(product.options, [{ name: 'Size', values: ['S', 'M'] }]);
+    assert.equal(product.variants[0].sku, 'SH-S-BLK');
+    assert.equal(product.status, 'active');
 });
 
 test('toProduct maps snake_case stock columns to camelCase availability fields', () => {

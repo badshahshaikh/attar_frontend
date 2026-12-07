@@ -53,6 +53,17 @@ class UpdateProductUseCase {
             // Validate only explicitly provided fields; omitted fields are absent
             const validated = parsePartialProductPayload(productData);
 
+            if (Array.isArray(validated.variants)) {
+                const stockQuantity = validated.variants
+                    .filter((variant) => variant.status === 'active')
+                    .reduce((total, variant) => total + Number(variant.stockQuantity || 0), 0);
+                validated.stockQuantity = stockQuantity;
+                if (validated.inStock === undefined) {
+                    const adminDisabled = existing.in_stock === false && Number(existing.stock_quantity) > 0;
+                    validated.inStock = adminDisabled ? false : stockQuantity > 0;
+                }
+            }
+
             logger.info('[PUT_TRACE]', {
                 stage: 'after_parsePartialProductPayload',
                 productId: id,

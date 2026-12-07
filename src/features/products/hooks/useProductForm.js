@@ -26,7 +26,7 @@ export function useProductForm() {
     useEffect(() => {
         if (!editing) return;
 
-        fetchProductById(id)
+        fetchProductById(id, { admin: true })
             .then(product => setValues(productToForm(product, EMPTY_PRODUCT)))
             .catch(loadError => {
                 setError(loadError.status === 404 ? 'Product not found.' : 'Unable to load this product.');

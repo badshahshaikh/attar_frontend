@@ -20,9 +20,9 @@ function createProductController({
     deactivateProductUseCase
 }) {
     return {
-        async list(req, res) {
+        async list(req, res, includeInactive = false) {
             try {
-                const filters = parseListQuery(req.query);
+                const filters = { ...parseListQuery(req.query), includeInactive };
                 const result = await getProductsUseCase.execute(filters);
                 res.json(result);
             } catch (error) {
@@ -74,13 +74,16 @@ function createProductController({
             }
         },
 
-        async getById(req, res) {
+        async getById(req, res, includeInactive = false) {
             const id = parseProductIdParam(req.params.id);
             if (!id) {
                 return res.status(400).json({ error: 'Product ID must be a positive integer' });
             }
             try {
                 const product = await getProductByIdUseCase.execute(id);
+                if (!includeInactive && product.status !== 'active') {
+                    return res.status(404).json({ error: 'Product not found' });
+                }
                 res.json(product);
             } catch (error) {
                 logger.error('[PRODUCT_GET_ERROR]', { productId: id, errorMessage: error.message });
