@@ -77,6 +77,18 @@ test('a customer JWT is rejected with 403 and never reaches the product controll
     assert.equal(res.statusCode, 403);
 });
 
+test('admin product reads are rate limited before authentication', () => {
+    const handler = () => {};
+    const router = createProductRouter(new Proxy({}, { get: () => handler }));
+
+    for (const [path, method] of [['/admin', 'get'], ['/admin/:id', 'get']]) {
+        const route = router.stack.find(layer => layer.route?.path === path && layer.route.methods[method]);
+        const handlers = route.route.stack.map(layer => layer.handle);
+        assert.notEqual(handlers[0], authenticate, 'rate limit runs before authentication');
+        assert.equal(handlers[1], authenticate);
+    }
+});
+
 test('a valid JWT cookie reaches the next PUT handler with its user payload', () => {
     const token = jwt.sign({ id: 7, username: 'tester', role: 'admin' }, config.auth.jwtSecret);
     const req = { cookies: { [config.auth.cookie.name]: token } };
