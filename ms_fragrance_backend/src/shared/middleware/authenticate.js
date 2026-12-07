@@ -3,7 +3,7 @@ import { config } from '../../config/env.js';
 
 function authenticate(req, res, next) {
     // Support both cookie-based auth (frontend) and Bearer token auth (MCP server, API clients)
-    let token = req.cookies[config.auth.cookie.name];
+    let token = req.cookies?.[config.auth.cookie.name];
 
     // Fall back to Authorization: Bearer <token> header if no cookie present
     if (!token) {
@@ -55,11 +55,17 @@ function createCustomerAuthMiddleware({ checkActiveCustomer = isActiveCustomer }
     /**
      * authenticateCustomer - Guards storefront customer routes.
      *
-     * Reads the separate customer cookie so a storefront session can never
-     * authenticate an admin request, and vice versa.
+     * Reads the separate customer cookie or bearer token so a storefront
+     * session can never authenticate an admin request, and vice versa.
      */
     async function authenticateCustomer(req, res, next) {
-        const token = req.cookies?.[config.auth.customerCookie.name];
+        let token = req.cookies?.[config.auth.customerCookie.name];
+        if (!token) {
+            const authHeader = req.headers?.authorization;
+            if (authHeader && typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+                token = authHeader.substring(7).trim();
+            }
+        }
         if (!token) {
             return res.status(401).json({ success: false, message: 'Please sign in to continue' });
         }
