@@ -190,6 +190,7 @@ test('manual order route is protected by authentication and the admin role gate'
     const handler = () => {};
     const router = createOrdersRouter({
         createManual: handler,
+        customerAddresses: handler,
         list: handler,
         updateStatus: handler,
         invoice: handler,
@@ -199,6 +200,14 @@ test('manual order route is protected by authentication and the admin role gate'
     assert.ok(route, 'POST / is registered');
     const handlers = route.route.stack.map(layer => layer.handle);
     assert.equal(handlers[0], authenticate);
-    assert.equal(handlers.length, 3);
+    assert.equal(handlers.length, 4);
     assert.notEqual(handlers[1], handler, 'role gate runs before the endpoint handler');
+    assert.notEqual(handlers[2], handler, 'the endpoint is rate limited');
+    assert.notEqual(handlers[3], handler, 'the endpoint handler is wrapped');
+
+    const addressesRoute = router.stack.find(
+        layer => layer.route?.path === '/customers/:id/addresses' && layer.route.methods.get
+    );
+    assert.ok(addressesRoute, 'customer addresses route is registered');
+    assert.equal(addressesRoute.route.stack.length, 4);
 });
