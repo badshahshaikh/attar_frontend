@@ -5,7 +5,8 @@ const ORDER_COLUMNS = `id, order_number, status, subtotal, shipping, total,
     contact_name, contact_phone, shipping_address, notes, source,
     payment_status, razorpay_order_id, razorpay_payment_id, created_at, updated_at`;
 
-const ITEM_COLUMNS = `id, order_id, product_id, product_name, size, quantity, unit_price, line_total`;
+const ITEM_COLUMNS = `id, order_id, product_id, product_name, size, quantity, unit_price, line_total,
+    variant_id, variant_snapshot`;
 
 function createCustomerOrderRepository({ query, withTransaction }) {
     return {
@@ -13,7 +14,7 @@ function createCustomerOrderRepository({ query, withTransaction }) {
         // always read from the database, never from the request.
         async findProductsByIds(ids) {
             const result = await query(
-                'SELECT id, name, price, size_pricing, in_stock, stock_quantity FROM public.products WHERE id = ANY($1::bigint[])',
+                'SELECT id, name, price, size_pricing, variants, status, in_stock, stock_quantity FROM public.products WHERE id = ANY($1::bigint[])',
                 [ids]
             );
             return result.rows;
@@ -369,7 +370,7 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                     for (const line of lines) {
                         const needed = Number(line.quantity) || 0;
                         const locked = await client.query(
-                            `SELECT id, name, in_stock, stock_quantity FROM public.products WHERE id = $1 FOR UPDATE`,
+                            `SELECT id, name, status, in_stock, stock_quantity, variants FROM public.products WHERE id = $1 FOR UPDATE`,
                             [line.productId]
                         );
                         const product = locked.rows[0];
@@ -381,16 +382,56 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                                 'PRODUCT_MISSING'
                             );
                         }
+                        if (product.status && product.status !== 'active') {
+                            throw new AppError(
+                                `"${product.name}" is not available for purchase`,
+                                409,
+                                'ITEM_UNAVAILABLE'
+                            );
+                        }
 
-                        const deducted = await client.query(
-                            `UPDATE public.products
-                                SET stock_quantity = stock_quantity - $2,
-                                    in_stock = (stock_quantity - $2) > 0,
-                                    updated_at = NOW()
-                              WHERE id = $1 AND stock_quantity >= $2 AND in_stock = TRUE
-                              RETURNING stock_quantity`,
-                            [line.productId, needed]
-                        );
+                        let deducted;
+                        if (line.variantId) {
+                            const variants = Array.isArray(product.variants) ? product.variants : [];
+                            const index = variants.findIndex((variant) => String(variant.id) === String(line.variantId));
+                            const variant = variants[index];
+                            const available = Number(variant?.stockQuantity) || 0;
+                            if (!variant || variant.status !== 'active' || available < needed || !product.in_stock) {
+                                deducted = { rows: [] };
+                            } else {
+                                const nextVariants = variants.map((item, variantIndex) =>
+                                    variantIndex === index
+                                        ? { ...item, stockQuantity: available - needed }
+                                        : item
+                                );
+                                const hasStockedVariant = nextVariants.some(
+                                    (item) => item.status === 'active' && Number(item.stockQuantity) > 0
+                                );
+                                const variantStock = nextVariants
+                                    .filter((item) => item.status === 'active')
+                                    .reduce((total, item) => total + Number(item.stockQuantity || 0), 0);
+                                deducted = await client.query(
+                                    `UPDATE public.products
+                                        SET variants = $2::jsonb,
+                                            stock_quantity = $3,
+                                            in_stock = $4,
+                                            updated_at = NOW()
+                                      WHERE id = $1
+                                      RETURNING in_stock`,
+                                    [line.productId, JSON.stringify(nextVariants), variantStock, hasStockedVariant]
+                                );
+                            }
+                        } else {
+                            deducted = await client.query(
+                                `UPDATE public.products
+                                    SET stock_quantity = stock_quantity - $2,
+                                        in_stock = (stock_quantity - $2) > 0,
+                                        updated_at = NOW()
+                                  WHERE id = $1 AND stock_quantity >= $2 AND in_stock = TRUE
+                                  RETURNING stock_quantity`,
+                                [line.productId, needed]
+                            );
+                        }
 
                         if (deducted.rows.length === 0) {
                             // Distinguish the two guard failures: the product was
@@ -432,9 +473,12 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                     for (const line of lines) {
                         await client.query(
                             `INSERT INTO public.order_items
-                                (order_id, product_id, product_name, size, quantity, unit_price, line_total)
-                             VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-                            [order.id, line.productId, line.productName, line.size, line.quantity, line.unitPrice, line.lineTotal]
+                            (order_id, product_id, product_name, size, quantity, unit_price, line_total, variant_id, variant_snapshot)
+                             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)`,
+                            [
+                            order.id, line.productId, line.productName, line.size, line.quantity,
+                            line.unitPrice, line.lineTotal, line.variantId, JSON.stringify(line.variantSnapshot),
+                            ]
                         );
                     }
 

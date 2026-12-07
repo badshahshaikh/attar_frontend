@@ -89,7 +89,12 @@ function buildRestoreClient(store) {
                 return {
                     rows: store.items
                         .filter((i) => !i.stock_restored)
-                        .map((i) => ({ id: i.id, product_id: i.product_id, quantity: i.quantity })),
+                        .map((i) => ({
+                            id: i.id,
+                            product_id: i.product_id,
+                            quantity: i.quantity,
+                            variant_id: i.variant_id || null,
+                        })),
                 };
             }
             if (/UPDATE public\.return_items/.test(sql)) {
@@ -97,9 +102,9 @@ function buildRestoreClient(store) {
                 if (item && !item.stock_restored) item.stock_restored = true;
                 return { rows: [] };
             }
-            if (/SELECT id FROM public\.products/.test(sql)) {
+            if (/SELECT id, in_stock, variants, stock_quantity FROM public\.products/.test(sql)) {
                 const p = store.products.find((x) => x.id === values[0]);
-                return { rows: p ? [{ id: p.id }] : [] };
+                return { rows: p ? [{ ...p, id: p.id, variants: p.variants || [] }] : [] };
             }
             if (/UPDATE public\.products/.test(sql)) {
                 const p = store.products.find((x) => x.id === values[0]);
@@ -343,4 +348,3 @@ test('the server validates the inspected flag instead of trusting the frontend',
     assert.throws(() => parseReturnStatusUpdate({ status: 'received', inspected: 'yes' }), /inspected must be a boolean/);
     assert.throws(() => parseReturnStatusUpdate({ status: 'received', inspected: 1 }), /inspected must be a boolean/);
 });
-

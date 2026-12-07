@@ -30,9 +30,23 @@ CREATE TABLE IF NOT EXISTS products (
 );
 
 ALTER TABLE products ADD COLUMN IF NOT EXISTS image_urls JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE products
+    ADD COLUMN IF NOT EXISTS sku TEXT,
+    ADD COLUMN IF NOT EXISTS sale_price NUMERIC(12, 2),
+    ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active',
+    ADD COLUMN IF NOT EXISTS weight NUMERIC(12, 3),
+    ADD COLUMN IF NOT EXISTS dimensions JSONB NOT NULL DEFAULT '{}'::jsonb,
+    ADD COLUMN IF NOT EXISTS seo JSONB NOT NULL DEFAULT '{}'::jsonb,
+    ADD COLUMN IF NOT EXISTS attributes JSONB NOT NULL DEFAULT '{}'::jsonb,
+    ADD COLUMN IF NOT EXISTS tags JSONB NOT NULL DEFAULT '[]'::jsonb,
+    ADD COLUMN IF NOT EXISTS options JSONB NOT NULL DEFAULT '[]'::jsonb,
+    ADD COLUMN IF NOT EXISTS variants JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 CREATE INDEX IF NOT EXISTS products_brand_idx ON products (brand);
 CREATE INDEX IF NOT EXISTS products_fragrance_type_idx ON products (fragrance_type);
+CREATE UNIQUE INDEX IF NOT EXISTS products_sku_unique_idx
+    ON products (sku) WHERE sku IS NOT NULL AND sku <> '';
+CREATE INDEX IF NOT EXISTS products_status_idx ON products (status);
 
 DO $$
 BEGIN
@@ -210,11 +224,17 @@ CREATE TABLE IF NOT EXISTS order_items (
     order_id BIGINT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
     product_id BIGINT REFERENCES products(id) ON DELETE SET NULL,
     product_name TEXT NOT NULL,
-    size VARCHAR(20),
+    size TEXT,
     quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity > 0),
     unit_price NUMERIC(12, 2) NOT NULL,
-    line_total NUMERIC(12, 2) NOT NULL
+    line_total NUMERIC(12, 2) NOT NULL,
+    variant_id TEXT,
+    variant_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb
 );
+ALTER TABLE public.order_items
+    ALTER COLUMN size TYPE TEXT,
+    ADD COLUMN IF NOT EXISTS variant_id TEXT,
+    ADD COLUMN IF NOT EXISTS variant_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb;
 
 CREATE INDEX IF NOT EXISTS order_items_order_idx ON order_items (order_id);
 
@@ -277,14 +297,20 @@ CREATE TABLE IF NOT EXISTS return_items (
     order_item_id BIGINT NOT NULL REFERENCES order_items(id) ON DELETE RESTRICT,
     product_id BIGINT REFERENCES products(id) ON DELETE SET NULL,
     product_name TEXT NOT NULL,
-    size VARCHAR(20),
+    size TEXT,
     quantity INTEGER NOT NULL CHECK (quantity > 0),
     unit_price NUMERIC(12, 2) NOT NULL,
     line_total NUMERIC(12, 2) NOT NULL,
     stock_restored BOOLEAN NOT NULL DEFAULT FALSE,
     restored_at TIMESTAMPTZ,
+    variant_id TEXT,
+    variant_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
     UNIQUE (return_id, order_item_id)
 );
+ALTER TABLE public.return_items
+    ALTER COLUMN size TYPE TEXT,
+    ADD COLUMN IF NOT EXISTS variant_id TEXT,
+    ADD COLUMN IF NOT EXISTS variant_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb;
 
 CREATE INDEX IF NOT EXISTS return_items_return_idx ON return_items (return_id);
 CREATE INDEX IF NOT EXISTS return_items_order_item_idx ON return_items (order_item_id);

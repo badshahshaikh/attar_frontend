@@ -32,7 +32,20 @@ function createCustomerService({ addressRepository, orderRepository, razorpayKey
 
     // Pricing always comes from the products table so a tampered client payload
     // cannot change what a customer is charged.
-    function priceForSize(product, size) {
+    function priceForSize(product, size, variantId = null) {
+        if (variantId) {
+            const variant = (Array.isArray(product.variants) ? product.variants : [])
+                .find((item) => String(item.id) === String(variantId));
+            if (!variant || variant.status !== 'active') {
+                throw new AppError(`"${product.name}" is not available in that variant`, 400, 'ITEM_UNAVAILABLE');
+            }
+            const price = Number(variant.salePrice ?? variant.price);
+            if (!Number.isFinite(price) || price < 0) {
+                throw new AppError(`"${product.name}" is not available in that variant`, 400, 'ITEM_UNAVAILABLE');
+            }
+            return { price, variant };
+        }
+
         const pricing = product.size_pricing && typeof product.size_pricing === 'object'
             ? product.size_pricing
             : {};
@@ -44,7 +57,7 @@ function createCustomerService({ addressRepository, orderRepository, razorpayKey
             throw new AppError(`"${product.name}" is not available in size ${size}`, 400, 'ITEM_UNAVAILABLE');
         }
 
-        return price;
+        return { price, variant: null };
     }
 
     function buildLines(items, products) {
@@ -63,8 +76,12 @@ function createCustomerService({ addressRepository, orderRepository, razorpayKey
             // improves the error for the common "sold out while I was browsing"
             // case and mirrors the frontend availability rule (in_stock AND
             // stock_quantity > 0).
-            const stockQuantity = Number(product.stock_quantity);
-            const available = product.in_stock === true && Number.isFinite(stockQuantity) && stockQuantity > 0;
+            const { price: unitPrice, variant } = priceForSize(product, item.size, item.variantId);
+            const stockQuantity = Number(variant ? variant.stockQuantity : product.stock_quantity);
+            const available = product.in_stock === true &&
+                (!product.status || product.status === 'active') &&
+                (!variant || variant.status === 'active') &&
+                Number.isFinite(stockQuantity) && stockQuantity > 0;
 
             if (!available) {
                 throw new AppError(
@@ -82,8 +99,6 @@ function createCustomerService({ addressRepository, orderRepository, razorpayKey
                 );
             }
 
-            const unitPrice = priceForSize(product, item.size);
-
             // Frontend guards are advisory only. The authoritative, race-safe
             // deduction (and final overselling guard) happens inside the
             // repository transaction; the checks above fail fast with a clear
@@ -92,7 +107,16 @@ function createCustomerService({ addressRepository, orderRepository, razorpayKey
             return {
                 productId: item.productId,
                 productName: product.name,
-                size: item.size,
+                size: item.size || (variant ? Object.values(variant.optionValues).join(' / ') : ''),
+                variantId: variant?.id || null,
+                variantSnapshot: variant ? {
+                    id: variant.id,
+                    sku: variant.sku,
+                    optionValues: variant.optionValues,
+                    barcode: variant.barcode,
+                    weight: variant.weight,
+                    images: variant.images,
+                } : {},
                 quantity: item.quantity,
                 unitPrice,
                 lineTotal: Number((unitPrice * item.quantity).toFixed(2)),

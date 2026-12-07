@@ -93,7 +93,7 @@ function createReturnsRepository({ query, withTransaction }) {
 
             const items = await query(
                 `SELECT id, order_id, product_id, product_name, size,
-                        quantity, unit_price, line_total
+                        quantity, unit_price, line_total, variant_id, variant_snapshot
                    FROM public.order_items
                   WHERE order_id = $1
                   ORDER BY id ASC`,
@@ -131,7 +131,7 @@ function createReturnsRepository({ query, withTransaction }) {
 
             const items = await client.query(
                 `SELECT id, order_id, product_id, product_name, size,
-                        quantity, unit_price, line_total
+                        quantity, unit_price, line_total, variant_id, variant_snapshot
                    FROM public.order_items
                   WHERE order_id = $1
                   ORDER BY id ASC`,
@@ -176,6 +176,7 @@ function createReturnsRepository({ query, withTransaction }) {
                 `SELECT ri.id, ri.return_id, ri.order_item_id, ri.product_id,
                         ri.product_name, ri.size, ri.quantity,
                         ri.unit_price, ri.line_total,
+                        ri.variant_id, ri.variant_snapshot,
                         ri.stock_restored, ri.restored_at,
                         oi.quantity AS ordered_quantity
                    FROM public.return_items ri
@@ -264,11 +265,12 @@ function createReturnsRepository({ query, withTransaction }) {
                 await client.query(
                     `INSERT INTO public.return_items
                         (return_id, order_item_id, product_id, product_name,
-                         size, quantity, unit_price, line_total)
-                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+                         size, quantity, unit_price, line_total, variant_id, variant_snapshot)
+                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)`,
                     [
                         returnId, line.orderItemId, line.productId, line.productName,
                         line.size, line.quantity, line.unitPrice, line.lineTotal,
+                        line.variantId, JSON.stringify(line.variantSnapshot || {}),
                     ]
                 );
             }
@@ -354,7 +356,7 @@ function createReturnsRepository({ query, withTransaction }) {
             }
 
             const lines = await client.query(
-                `SELECT ri.id, ri.product_id, ri.quantity
+                `SELECT ri.id, ri.product_id, ri.quantity, ri.variant_id
                    FROM public.return_items ri
                   WHERE ri.return_id = $1 AND ri.stock_restored = FALSE
                   ORDER BY ri.id ASC
@@ -380,7 +382,7 @@ function createReturnsRepository({ query, withTransaction }) {
                 }
 
                 const locked = await client.query(
-                    `SELECT id FROM public.products WHERE id = $1 FOR UPDATE`,
+                    `SELECT id, in_stock, variants, stock_quantity FROM public.products WHERE id = $1 FOR UPDATE`,
                     [line.product_id]
                 );
 
@@ -393,17 +395,38 @@ function createReturnsRepository({ query, withTransaction }) {
                 // auto-disabled at zero stock (the checkout invariant). An
                 // admin-disabled product — FALSE while stock_quantity > 0 —
                 // keeps its flag, so intentional disables are preserved.
-                await client.query(
-                    `UPDATE public.products
-                        SET stock_quantity = stock_quantity + $2,
-                            in_stock = CASE
-                                WHEN in_stock = FALSE AND stock_quantity = 0 THEN TRUE
-                                ELSE in_stock
-                            END,
-                            updated_at = NOW()
-                      WHERE id = $1`,
-                    [line.product_id, line.quantity]
-                );
+                if (line.variant_id) {
+                    const variants = Array.isArray(locked.rows[0].variants) ? locked.rows[0].variants : [];
+                    const nextVariants = variants.map((variant) => (
+                        String(variant.id) === String(line.variant_id)
+                            ? { ...variant, stockQuantity: Number(variant.stockQuantity || 0) + Number(line.quantity) }
+                            : variant
+                    ));
+                    const stockQuantity = nextVariants
+                        .filter((variant) => variant.status === 'active')
+                        .reduce((total, variant) => total + Number(variant.stockQuantity || 0), 0);
+                    await client.query(
+                        `UPDATE public.products
+                            SET variants = $2::jsonb,
+                                stock_quantity = $3,
+                                in_stock = CASE WHEN in_stock = FALSE AND stock_quantity = 0 THEN $4 ELSE in_stock END,
+                                updated_at = NOW()
+                          WHERE id = $1`,
+                        [line.product_id, JSON.stringify(nextVariants), stockQuantity, stockQuantity > 0]
+                    );
+                } else {
+                    await client.query(
+                        `UPDATE public.products
+                            SET stock_quantity = stock_quantity + $2,
+                                in_stock = CASE
+                                    WHEN in_stock = FALSE AND stock_quantity = 0 THEN TRUE
+                                    ELSE in_stock
+                                END,
+                                updated_at = NOW()
+                          WHERE id = $1`,
+                        [line.product_id, line.quantity]
+                    );
+                }
 
                 await markDone();
                 restored.push({ productId: Number(line.product_id), quantity: Number(line.quantity) });
@@ -495,8 +518,6 @@ function createReturnsRepository({ query, withTransaction }) {
 }
 
 export { createReturnsRepository };
-
-
 
 
 

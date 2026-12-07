@@ -19,6 +19,8 @@ import { clampQuantity, isProductAvailable } from '../utils/stock.js';
 
 const initialState = { items: [] };
 
+const lineKey = (item) => `${item.productId}:${item.variantId || `size:${item.size}`}`;
+
 // Legacy baskets (saved before stock metadata existed) must keep their
 // quantities: clamp them only once a stock snapshot is present, otherwise
 // clampQuantity would treat "unknown" as zero and wipe the basket. The cart
@@ -31,7 +33,7 @@ const cartReducer = (state = initialState, action) => {
         case 'ADD_TO_CART': {
             const newItem = action.payload;
             const existingItemIndex = state.items.findIndex(
-                item => item.productId === newItem.productId && item.size === newItem.size
+                item => lineKey(item) === lineKey(newItem)
             );
 
             if (existingItemIndex !== -1) {
@@ -76,14 +78,14 @@ const cartReducer = (state = initialState, action) => {
             // clamp down to the fresh numbers (shrinking to 0 when the product
             // sold out) and never grow: adding units is a deliberate action.
             const snapshots = new Map(
-                (action.payload || []).map(snapshot => [Number(snapshot.productId), snapshot])
+                (action.payload || []).map(snapshot => [lineKey(snapshot), snapshot])
             );
 
             if (snapshots.size === 0) return state;
 
             let changed = false;
             const items = state.items.map(item => {
-                const snapshot = snapshots.get(Number(item.productId));
+                const snapshot = snapshots.get(lineKey(item));
                 if (!snapshot) return item;
 
                 const refreshedItem = {
@@ -108,17 +110,19 @@ const cartReducer = (state = initialState, action) => {
             return changed ? { ...state, items } : state;
         }
         case 'REMOVE_FROM_CART': {
-            const { productId, size } = action.payload;
+            const { productId, size, variantId } = action.payload;
             return {
                 ...state,
-                items: state.items.filter(item => !(item.productId === productId && item.size === size))
+                items: state.items.filter(item => !(item.productId === productId &&
+                    (variantId ? item.variantId === variantId : item.size === size)))
             };
         }
         case 'UPDATE_QUANTITY': {
-            const { productId, size, quantity } = action.payload;
+            const { productId, size, variantId, quantity } = action.payload;
             if (quantity < 1) return state; // Ensure quantity doesn't go below 1
             const updatedItems = state.items.map(item => {
-                if (item.productId === productId && item.size === size) {
+                if (item.productId === productId &&
+                    (variantId ? item.variantId === variantId : item.size === size)) {
                     const safeQuantity = clampQuantity(quantity, item);
                     return { ...item, quantity: safeQuantity, total: safeQuantity * item.price };
                 }

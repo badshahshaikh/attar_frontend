@@ -100,6 +100,66 @@ test('line pricing prefers the size price over the base price', async () => {
     assert.equal(order.subtotal, 498);
 });
 
+test('variant checkout uses server-side variant price and snapshots option details', async () => {
+    let orderPayload;
+    const { service } = build({
+        orderRepository: {
+            findProductsByIds: async () => [{
+                ...MOGRA,
+                status: 'active',
+                variants: [{
+                    id: 'shirt-s-black',
+                    sku: 'SH-S-BLK',
+                    optionValues: { Size: 'S', Color: 'Black' },
+                    price: 700,
+                    salePrice: 650,
+                    stockQuantity: 3,
+                    status: 'active',
+                }],
+            }],
+            create: async (userId, payload) => {
+                orderPayload = payload;
+                return {
+                    id: 1,
+                    order_number: payload.orderNumber,
+                    status: 'placed',
+                    subtotal: payload.subtotal,
+                    shipping: payload.shipping,
+                    total: payload.total,
+                    contact_name: payload.contactName,
+                    contact_phone: payload.contactPhone,
+                    shipping_address: payload.address,
+                    items: [],
+                };
+            },
+        },
+    });
+    await service.createOrder(1, {
+        addressId: 11,
+        items: [{ productId: 3, variantId: 'shirt-s-black', quantity: 2 }],
+        source: 'web',
+    });
+
+    assert.deepEqual(orderPayload.lines[0], {
+        productId: 3,
+        productName: 'Mogra Attar',
+        size: 'S / Black',
+        variantId: 'shirt-s-black',
+        variantSnapshot: {
+            id: 'shirt-s-black',
+            sku: 'SH-S-BLK',
+            optionValues: { Size: 'S', Color: 'Black' },
+            barcode: undefined,
+            weight: undefined,
+            images: undefined,
+        },
+        quantity: 2,
+        unitPrice: 650,
+        lineTotal: 1300,
+    });
+    assert.equal(orderPayload.subtotal, 1300);
+});
+
 test('a size with no specific price falls back to the base price', async () => {
     const { service } = build();
     const order = await service.createOrder(1, {

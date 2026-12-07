@@ -14,6 +14,8 @@ function toReturnItem(row) {
         productId: row.product_id ?? null,
         productName: row.product_name,
         size: row.size || null,
+        variantId: row.variant_id || null,
+        variant: row.variant_snapshot || {},
         quantity: Number(row.quantity),
         unitPrice: row.unit_price,
         lineTotal: row.line_total,
