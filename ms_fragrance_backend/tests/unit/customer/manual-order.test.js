@@ -199,10 +199,10 @@ test('manual order route is protected by authentication and the admin role gate'
     const route = router.stack.find(layer => layer.route?.path === '/' && layer.route.methods.post);
     assert.ok(route, 'POST / is registered');
     const handlers = route.route.stack.map(layer => layer.handle);
-    assert.equal(handlers[0], authenticate);
+    assert.notEqual(handlers[0], handler, 'rate limit runs before authentication');
     assert.equal(handlers.length, 4);
-    assert.notEqual(handlers[1], handler, 'role gate runs before the endpoint handler');
-    assert.notEqual(handlers[2], handler, 'the endpoint is rate limited');
+    assert.equal(handlers[1], authenticate);
+    assert.notEqual(handlers[2], handler, 'role gate runs before the endpoint handler');
     assert.notEqual(handlers[3], handler, 'the endpoint handler is wrapped');
 
     const addressesRoute = router.stack.find(

@@ -19,12 +19,12 @@ function createOrdersRouter(controller) {
     const requireAdmin = requireRole('admin');
 
     // Admin-only order management
-    router.post('/', authenticate, requireAdmin, manualOrderLimiter, asyncHandler(controller.createManual));
+    router.post('/', manualOrderLimiter, authenticate, requireAdmin, asyncHandler(controller.createManual));
     router.get(
         '/customers/:id/addresses',
+        customerAddressesLimiter,
         authenticate,
         requireAdmin,
-        customerAddressesLimiter,
         asyncHandler(controller.customerAddresses)
     );
     router.get('/', authenticate, requireAdmin, asyncHandler(controller.list));
