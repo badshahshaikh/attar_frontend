@@ -10,9 +10,20 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 const environment = process.env.NODE_ENV || 'development';
 const isProduction = environment === 'production';
+const isVercel = Boolean(process.env.VERCEL);
 
 function normalizeOrigin(origin) {
     return String(origin || '').trim().replace(/\/+$/, '');
+}
+
+function parseInteger(value, fallback, { min = 0 } = {}) {
+    if (value === undefined || value === null || String(value).trim() === '') {
+        return fallback;
+    }
+
+    const parsed = Number.parseInt(String(value).trim(), 10);
+
+    return Number.isInteger(parsed) && parsed >= min ? parsed : fallback;
 }
 
 const developmentOrigins = [
@@ -37,9 +48,18 @@ const config = Object.freeze({
     database: Object.freeze({
         url: process.env.DATABASE_URL,
         ssl: isProduction ? { rejectUnauthorized: false } : false,
-        max: 5,
-        idleTimeoutMillis: 30000,
-        connectionTimeoutMillis: 10000,
+        // Serverless: one instance can create several concurrent requests.
+        // Keep each instance's pool tiny so many warm instances do not exhaust
+        // the database/pooler connection budget. Use DB_POOL_MAX to override.
+        max: parseInteger(process.env.DB_POOL_MAX, isVercel ? 2 : 10, { min: 1 }),
+        idleTimeoutMillis: 10000,
+        connectionTimeoutMillis: 8000,
+        allowExitOnIdle: true,
+    }),
+    analytics: Object.freeze({
+        // Per-process, in-memory cache for successful analytics responses.
+        // 0 disables caching. Serverless instances each keep their own cache.
+        cacheTtlSeconds: parseInteger(process.env.ANALYTICS_CACHE_TTL_SECONDS, 60),
     }),
     cors: Object.freeze({ allowedOrigins }),
     auth: Object.freeze({

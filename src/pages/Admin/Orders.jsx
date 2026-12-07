@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { FileText, MessageCircle } from 'lucide-react';
+import PageHeader from '../../components/admin/PageHeader';
+import DataTable from '../../components/admin/DataTable/DataTable';
 import { fetchOrders, fetchOrderDetails, updateOrderStatus, downloadInvoice } from '../../services/adminOrderService';
 import {
     normalizeWhatsAppPhone,
@@ -22,8 +24,8 @@ const STATUS_LABELS = {
 const ORDER_STATUS_OPTIONS = ['placed', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled'];
 const PAYMENT_STATUS_OPTIONS = ['unpaid', 'paid'];
 
-const formatMoney = (value) =>
-    `₹${Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const inrNumber = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
+const formatMoney = (value) => `₹${inrNumber.format(Number(value || 0))}`;
 
 const formatDate = (iso) => {
     if (!iso) return '-';
@@ -44,10 +46,11 @@ const formatDateTime = (iso) => {
 
 const statusLabel = (status) => STATUS_LABELS[status] || status;
 
-// Delivered → green, cancelled → red, anything in progress → neutral.
+// Badge colour follows the order lifecycle while staying on admin tokens.
 const statusBadgeClass = (status) => {
     if (status === 'delivered') return 'status status-good';
     if (status === 'cancelled') return 'status';
+    if (status === 'packed' || status === 'shipped') return 'status status-warning';
     return 'status status-neutral';
 };
 
@@ -296,127 +299,149 @@ export default function Orders() {
 
         const pagination = data.pagination || {};
 
+        const columns = [
+            {
+                key: 'orderNumber',
+                header: 'Order #',
+                render: order => <strong>#{order.orderNumber}</strong>,
+            },
+            {
+                key: 'customer',
+                header: 'Customer',
+                render: order => (
+                    <div className="order-customer">
+                        <strong>{order.customerName || '-'}</strong>
+                        {order.customerEmail && <span>{order.customerEmail}</span>}
+                    </div>
+                ),
+            },
+            {
+                key: 'contact',
+                header: 'Contact',
+                render: order => order.customerPhone || order.contactPhone || '-',
+            },
+            {
+                key: 'orderDate',
+                header: 'Date',
+                render: order => formatDate(order.orderDate),
+            },
+            {
+                key: 'total',
+                header: 'Total',
+                align: 'right',
+                render: order => formatMoney(order.total),
+            },
+            {
+                key: 'paymentStatus',
+                header: 'Payment',
+                render: order => (
+                    <span className={paymentBadgeClass(order.paymentStatus)}>
+                        {paymentLabel(order.paymentStatus)}
+                    </span>
+                ),
+            },
+            {
+                key: 'status',
+                header: 'Status',
+                render: order => (
+                    <span className={statusBadgeClass(order.status)}>
+                        {statusLabel(order.status)}
+                    </span>
+                ),
+            },
+            {
+                key: 'actions',
+                header: 'Action',
+                align: 'right',
+                render: order => (
+                    <button
+                        type="button"
+                        className="btn btn-outline btn-small"
+                        onClick={event => {
+                            event.stopPropagation();
+                            handleView(order);
+                        }}
+                    >
+                        View
+                    </button>
+                ),
+            },
+        ];
+
         return (
             <section className="admin-page">
-                <div className="admin-page-heading">
-                    <div>
-                        <p className="admin-eyebrow">Sales</p>
-                        <h1>Orders</h1>
-                        <p>{pagination.totalOrders ?? data.orders.length} customer orders.</p>
-                    </div>
-                </div>
-                <div className="admin-toolbar">
-                    <div className="admin-search">
-                        <label htmlFor="order-search">Search orders</label>
-                        <input
-                            id="order-search"
-                            type="search"
-                            value={search}
-                            onChange={event => {
-                                setPage(1);
-                                setSearch(event.target.value);
-                            }}
-                            placeholder="Search by order number, name, email or phone..."
-                        />
-                    </div>
-                    <div className="order-filter">
-                        <label htmlFor="order-status-filter">Order Status</label>
-                        <select
-                            id="order-status-filter"
-                            value={statusFilter}
-                            onChange={event => {
-                                setPage(1);
-                                setStatusFilter(event.target.value);
-                            }}
-                        >
-                            <option value="">All order statuses</option>
-                            {ORDER_STATUS_OPTIONS.map(status => (
-                                <option key={status} value={status}>{statusLabel(status)}</option>
-                            ))}
-                        </select>
-                    </div>
-                    <div className="order-filter">
-                        <label htmlFor="payment-status-filter">Payment Status</label>
-                        <select
-                            id="payment-status-filter"
-                            value={paymentFilter}
-                            onChange={event => {
-                                setPage(1);
-                                setPaymentFilter(event.target.value);
-                            }}
-                        >
-                            <option value="">All payment statuses</option>
-                            {PAYMENT_STATUS_OPTIONS.map(payment => (
-                                <option key={payment} value={payment}>{paymentLabel(payment)}</option>
-                            ))}
-                        </select>
-                    </div>
-                </div>
-                {loading ? (
-                <div className="admin-state">Loading orders...</div>
-            ) : data.orders.length ? (
-                <div className="admin-table-wrap">
-                    <table className="admin-table">
-                        <thead>
-                            <tr>
-                                <th>Order #</th>
-                                <th>Customer</th>
-                                <th>Contact</th>
-                                <th>Date</th>
-                                <th>Total</th>
-                                <th>Payment</th>
-                                <th>Status</th>
-                                <th>Action</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {data.orders.map(order => (
-                                <tr key={order.id}>
-                                    <td><strong>#{order.orderNumber}</strong></td>
-                                    <td>
-                                        <div className="order-customer">
-                                            <strong>{order.customerName || '-'}</strong>
-                                            {order.customerEmail && <span>{order.customerEmail}</span>}
-                                        </div>
-                                    </td>
-                                    <td>{order.customerPhone || order.contactPhone || '-'}</td>
-                                    <td>{formatDate(order.orderDate)}</td>
-                                    <td>{formatMoney(order.total)}</td>
-                                    <td>
-                                        <span className={paymentBadgeClass(order.paymentStatus)}>
-                                            {paymentLabel(order.paymentStatus)}
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <span className={statusBadgeClass(order.status)}>
-                                            {statusLabel(order.status)}
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <button
-                                            type="button"
-                                            className="btn btn-outline btn-small"
-                                            onClick={() => handleView(order)}
-                                        >
-                                            View
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            ) : (
-                <div className="admin-state">
-                    <h2>No orders found</h2>
-                    <p>Try another search or filter.</p>
-                </div>
-            )}
-            <div className="admin-pagination">
-                <button className="btn btn-outline btn-small" disabled={!pagination.hasPreviousPage || loading} onClick={() => setPage(value => value - 1)}>Previous</button>
-                <span>Page {pagination.page || page} of {pagination.totalPages || 1}</span>
-                <button className="btn btn-outline btn-small" disabled={!pagination.hasNextPage || loading} onClick={() => setPage(value => value + 1)}>Next</button>
-            </div>
+                <PageHeader
+                    eyebrow="Sales"
+                    title="Orders"
+                    subtitle={`${pagination.totalOrders ?? data.orders.length} customer orders.`}
+                />
+                <DataTable
+                    ariaLabel="Orders"
+                    columns={columns}
+                    rows={data.orders}
+                    rowKey="id"
+                    loading={loading}
+                    error={error}
+                    emptyTitle="No orders found"
+                    emptyMessage="Try another search or filter."
+                    onRowClick={handleView}
+                    toolbar={(
+                        <div className="admin-toolbar">
+                            <div className="admin-search">
+                                <label htmlFor="order-search">Search orders</label>
+                                <input
+                                    id="order-search"
+                                    type="search"
+                                    value={search}
+                                    onChange={event => {
+                                        setPage(1);
+                                        setSearch(event.target.value);
+                                    }}
+                                    placeholder="Search by order number, name, email or phone..."
+                                />
+                            </div>
+                            <div className="order-filter">
+                                <label htmlFor="order-status-filter">Order Status</label>
+                                <select
+                                    id="order-status-filter"
+                                    value={statusFilter}
+                                    onChange={event => {
+                                        setPage(1);
+                                        setStatusFilter(event.target.value);
+                                    }}
+                                >
+                                    <option value="">All order statuses</option>
+                                    {ORDER_STATUS_OPTIONS.map(status => (
+                                        <option key={status} value={status}>{statusLabel(status)}</option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div className="order-filter">
+                                <label htmlFor="payment-status-filter">Payment Status</label>
+                                <select
+                                    id="payment-status-filter"
+                                    value={paymentFilter}
+                                    onChange={event => {
+                                        setPage(1);
+                                        setPaymentFilter(event.target.value);
+                                    }}
+                                >
+                                    <option value="">All payment statuses</option>
+                                    {PAYMENT_STATUS_OPTIONS.map(payment => (
+                                        <option key={payment} value={payment}>{paymentLabel(payment)}</option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+                    )}
+                    pagination={(
+                        <div className="admin-pagination">
+                            <button className="btn btn-outline btn-small" disabled={!pagination.hasPreviousPage || loading} onClick={() => setPage(value => value - 1)}>Previous</button>
+                            <span>Page {pagination.page || page} of {pagination.totalPages || 1}</span>
+                            <button className="btn btn-outline btn-small" disabled={!pagination.hasNextPage || loading} onClick={() => setPage(value => value + 1)}>Next</button>
+                        </div>
+                    )}
+                />
             {selectedOrder && (
                 <div
                     className="order-modal-overlay"

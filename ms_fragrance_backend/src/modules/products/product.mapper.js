@@ -1,4 +1,7 @@
-const JSON_FIELDS = new Set(['size_pricing', 'sizes', 'top_notes', 'heart_notes', 'base_notes', 'image_urls']);
+const JSON_FIELDS = new Set([
+    'size_pricing', 'sizes', 'top_notes', 'heart_notes', 'base_notes',
+    'image_urls', 'dimensions', 'seo', 'attributes', 'tags', 'options', 'variants',
+]);
 
 const FIELD_TO_COLUMN = {
     name: 'name',
@@ -26,6 +29,16 @@ const FIELD_TO_COLUMN = {
     slug: 'slug',
     imageUrl: 'image_url',
     imageUrls: 'image_urls',
+    sku: 'sku',
+    salePrice: 'sale_price',
+    status: 'status',
+    weight: 'weight',
+    dimensions: 'dimensions',
+    seo: 'seo',
+    attributes: 'attributes',
+    tags: 'tags',
+    options: 'options',
+    variants: 'variants',
 };
 
 function toProduct(row) {
@@ -43,6 +56,16 @@ function toProduct(row) {
         featured: Boolean(row.featured), stockQuantity: Number(row.stock_quantity || 0),
         slug: row.slug || '', imageUrl: row.image_url || '',
         imageUrls: Array.isArray(row.image_urls) ? row.image_urls : [],
+        sku: row.sku || '',
+        salePrice: row.sale_price === null || row.sale_price === undefined ? null : Number(row.sale_price),
+        status: row.status || 'active',
+        weight: row.weight === null || row.weight === undefined ? null : Number(row.weight),
+        dimensions: row.dimensions || {},
+        seo: row.seo || {},
+        attributes: row.attributes || {},
+        tags: Array.isArray(row.tags) ? row.tags : [],
+        options: Array.isArray(row.options) ? row.options : [],
+        variants: Array.isArray(row.variants) ? row.variants : [],
         createdAt: row.created_at, updatedAt: row.updated_at,
     };
 }
@@ -76,6 +99,16 @@ function toPersistenceValues(payload) {
         payload.slug || null,
         payload.imageUrl || null,
         Array.isArray(payload.imageUrls) ? payload.imageUrls : [],
+        payload.sku || null,
+        payload.salePrice ?? null,
+        payload.status || 'active',
+        payload.weight ?? null,
+        payload.dimensions || {},
+        payload.seo || {},
+        payload.attributes || {},
+        payload.tags || [],
+        payload.options || [],
+        payload.variants || [],
     ];
 
     const columns = [
@@ -103,23 +136,23 @@ function toPersistenceValues(payload) {
         'stock_quantity',
         'slug',
         'image_url',
-        'image_urls'
+        'image_urls',
+        'sku',
+        'sale_price',
+        'status',
+        'weight',
+        'dimensions',
+        'seo',
+        'attributes',
+        'tags',
+        'options',
+        'variants',
     ];
 
     const persistenceValues = values.map((value, index) =>
         JSON_FIELDS.has(columns[index])
             ? JSON.stringify(value)
             : value
-    );
-
-    console.log(
-        'SIZE PRICING BEFORE DB:',
-        payload.sizePricing
-    );
-
-    console.log(
-        'SIZE PRICING AFTER DB CONVERSION:',
-        persistenceValues[9]
     );
 
     return persistenceValues;

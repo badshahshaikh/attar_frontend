@@ -7,7 +7,9 @@ import { upload } from './product.upload.js';
 function createProductRouter(controller) {
   const router = express.Router();
   const requireAdmin = requireRole('admin');
-  router.get('/', asyncHandler(controller.list));
+  router.get('/', asyncHandler((req, res) => controller.list(req, res, false)));
+  router.get('/admin', authenticate, requireAdmin, asyncHandler((req, res) => controller.list(req, res, true)));
+  router.get('/admin/:id', authenticate, requireAdmin, asyncHandler((req, res) => controller.getById(req, res, true)));
   router.get('/brands', controller.brands);
   router.get('/fragrance-families', controller.fragranceFamilies);
   router.post(
@@ -27,7 +29,7 @@ function createProductRouter(controller) {
   router.delete('/bulk', authenticate, requireAdmin, asyncHandler(controller.bulkDelete));
   router.patch('/:id/activate', authenticate, requireAdmin, asyncHandler(controller.activate));
   router.patch('/:id/deactivate', authenticate, requireAdmin, asyncHandler(controller.deactivate));
-  router.get('/:id', asyncHandler(controller.getById));
+  router.get('/:id', asyncHandler((req, res) => controller.getById(req, res, false)));
   router.post('/', authenticate, requireAdmin, asyncHandler(controller.create));
   router.put('/:id', authenticate, requireAdmin, asyncHandler(controller.update));
   router.delete('/:id', authenticate, requireAdmin, asyncHandler(controller.delete));

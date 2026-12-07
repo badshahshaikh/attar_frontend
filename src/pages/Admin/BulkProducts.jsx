@@ -1,5 +1,6 @@
 import React, { useCallback, useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import PageHeader from '../../components/admin/PageHeader';
 import { fetchProducts, bulkUpsertProducts } from '../../services/productService';
 import '../../styles/admin/pages/bulk-products.css';
 import '../../styles/admin/shared/admin-shared.css';
@@ -512,7 +513,7 @@ export default function BulkProducts() {
         setLoadingProducts(true);
         setFeedback({ type: '', message: '' });
         try {
-            const result = await fetchProducts({ limit: 200 });
+            const result = await fetchProducts({ limit: 200, admin: true });
             const products = result.products || result;
             const loaded = products.map(p => {
                 const r = rowFromProduct(p);
@@ -632,15 +633,12 @@ export default function BulkProducts() {
     return (
         <>
             <section className="bulk-page">
-                {/* page heading */}
-                <div className="admin-page-heading">
-                    <div>
-                        <p className="admin-eyebrow">Catalog</p>
-                        <h1>Bulk Product Management</h1>
-                        <p>Edit multiple products in a spreadsheet-style interface. Changes are only saved when you click "Save All".</p>
-                    </div>
-                    <Link className="btn btn-outline" to="/admin/products">← Back to Products</Link>
-                </div>
+                <PageHeader
+                    eyebrow="Catalog"
+                    title="Bulk Product Management"
+                    subtitle={'Edit multiple products in a spreadsheet-style interface. Changes are only saved when you click "Save All".'}
+                    actions={<Link className="btn btn-outline" to="/admin/products">← Back to Products</Link>}
+                />
 
                 {/* sticky stats + actions bar */}
                 <div className="bulk-bar">

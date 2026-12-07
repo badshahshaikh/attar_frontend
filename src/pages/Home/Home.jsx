@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import PageLoader from '../../components/PageLoader/PageLoader';
@@ -8,51 +8,59 @@ import './Home.css';
 
 const heroSlides = [
     {
-        eyebrow: 'THE ART OF FRAGRANCE',
-        headline: 'Timeless attars, rooted in tradition.',
-        description: 'Pure Indian perfumery for evenings, rituals and everyday wear.',
+        // eyebrow: 'THE ART OF FRAGRANCE',
+        // headline: 'Timeless attars, rooted in tradition.',
+        // description: 'Pure Indian perfumery for evenings, rituals and everyday wear.',
         cta: 'Explore Collection',
         secondary: 'Shop Attars',
-        image: '/hero-1.webp',
+        image: '/Eight Royal Oud Attar Label Designs.png',
         target: '/shop'
     },
     {
-        eyebrow: 'SIGNATURE SCENTS',
-        headline: 'Rose, musk and sandalwood in every drop.',
-        description: 'Warm, intimate fragrances inspired by Indian gardens and sacred evenings.',
+        // eyebrow: 'SIGNATURE SCENTS',
+        // headline: 'Rose, musk and sandalwood in every drop.',
+        // description: 'Warm, intimate fragrances inspired by Indian gardens and sacred evenings.',
         cta: 'Browse Bestsellers',
         secondary: 'Shop Attars',
-        image: 'https://images.unsplash.com/photo-1585386959984-a4155224a1ad?q=80&w=1600&auto=format&fit=crop',
-        target: '/shop'
-    },
-    {
-        eyebrow: 'CRAFTED WITH CARE',
-        headline: 'Fragrance that lingers beautifully.',
-        description: 'Non-alcoholic attars blended to feel soft, elegant and personal.',
-        cta: 'Discover More',
-        secondary: 'Explore Collections',
-        image: 'https://images.unsplash.com/photo-1528740561666-dc2479dc08ab?q=80&w=1600&auto=format&fit=crop',
+        image: '/Citrus Oud Perfume in Rippling Blue Water.png',
         target: '/shop'
     }
+];
+
+const youtubeVideos = [
+    // TODO: Replace these placeholders with verified YouTube video IDs/titles from https://www.youtube.com/@SaadAttarwala-f3c
+    { id: 'b0OdWHWBb2o', title: 'Surrati New Stock 2026' },
+    { id: '2LWpoJeOmqE', title: '66 New Cobra Brand Attars' },
+    { id: '1n1L07ZrrZU', title: 'NEW STOCK AUGUST 2026' }
 ];
 
 const Home = () => {
     const { products, loading, error } = useProducts();
     const [currentSlide, setCurrentSlide] = useState(0);
+    const [prevSlide, setPrevSlide] = useState(null);
+    const [isAnimating, setIsAnimating] = useState(false);
+    const [direction, setDirection] = useState('next');
     const [isPaused, setIsPaused] = useState(false);
+    const [isDragging, setIsDragging] = useState(false);
+    const [cursorVisible, setCursorVisible] = useState(false);
+    const [activeVideo, setActiveVideo] = useState(null);
+    const dragStartX = useRef(0);
+    const dragDelta = useRef(0);
+    const cursorRef = useRef(null);
+    const sliderRef = useRef(null);
 
     useEffect(() => {
         const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-        if (mediaQuery.matches || isPaused) {
+        if (mediaQuery.matches || isPaused || isDragging) {
             return undefined;
         }
 
         const timer = window.setTimeout(() => {
-            setCurrentSlide(prev => (prev + 1) % heroSlides.length);
-        }, 6000);
+            handleSlideChange('next');
+        }, 2000);
 
         return () => window.clearTimeout(timer);
-    }, [currentSlide, isPaused]);
+    }, [currentSlide, isPaused, isDragging]);
 
     const categories = useMemo(() => {
         const uniqueCategories = [...new Set(products.map(product => product.fragranceType))];
@@ -65,13 +73,66 @@ const Home = () => {
             .slice(0, 4);
     }, [products]);
 
-    const handleSlideChange = (direction) => {
-        setCurrentSlide(prev => {
-            if (direction === 'next') {
-                return (prev + 1) % heroSlides.length;
+    const handlePointerDown = (e) => {
+        if (e.target.closest('button, a')) return;
+        setIsDragging(true);
+        setIsPaused(true);
+        dragStartX.current = e.clientX;
+        dragDelta.current = 0;
+        sliderRef.current?.setPointerCapture(e.pointerId);
+    };
+
+    const handlePointerMove = (e) => {
+        if (isDragging) {
+            dragDelta.current = e.clientX - dragStartX.current;
+        }
+        if (cursorRef.current) {
+            const rect = sliderRef.current?.getBoundingClientRect();
+            if (rect) {
+                cursorRef.current.style.transform = `translate(${e.clientX - rect.left}px, ${e.clientY - rect.top}px) translate(-50%, -50%)`;
             }
+        }
+    };
+
+    const handlePointerUp = (e) => {
+        if (!isDragging) return;
+        const delta = dragDelta.current;
+        if (Math.abs(delta) > 50) {
+            handleSlideChange(delta < 0 ? 'next' : 'prev');
+        }
+        setIsDragging(false);
+        dragDelta.current = 0;
+        setTimeout(() => setIsPaused(false), 500);
+    };
+
+    const handlePointerLeave = () => {
+        setCursorVisible(false);
+        if (isDragging) {
+            setIsDragging(false);
+            dragDelta.current = 0;
+        }
+        setIsPaused(false);
+    };
+
+    const handleMouseEnter = (e) => {
+        setCursorVisible(true);
+        setIsPaused(true);
+        if (cursorRef.current && sliderRef.current) {
+            const rect = sliderRef.current.getBoundingClientRect();
+            cursorRef.current.style.transform = `translate(${e.clientX - rect.left}px, ${e.clientY - rect.top}px) translate(-50%, -50%)`;
+        }
+    };
+
+    const handleSlideChange = (dir) => {
+        if (isAnimating) return;
+        setDirection(dir);
+        setPrevSlide(currentSlide);
+        setIsAnimating(true);
+        setCurrentSlide(prev => {
+            if (dir === 'next') return (prev + 1) % heroSlides.length;
             return (prev - 1 + heroSlides.length) % heroSlides.length;
         });
+        window.setTimeout(() => setIsAnimating(false), 700);
     };
 
     if (loading) {
@@ -102,11 +163,22 @@ const Home = () => {
                 onFocus={() => setIsPaused(true)}
                 onBlur={() => setIsPaused(false)}
             >
-                <div className="hero-slider">
+                <div
+                    className="hero-slider"
+                    ref={sliderRef}
+                    onPointerDown={handlePointerDown}
+                    onPointerMove={handlePointerMove}
+                    onPointerUp={handlePointerUp}
+                    onPointerCancel={handlePointerUp}
+                    onPointerLeave={handlePointerLeave}
+                    onMouseEnter={handleMouseEnter}
+                    onMouseMove={handlePointerMove}
+                    style={{ touchAction: 'pan-y' }}
+                >
                     {heroSlides.map((slide, index) => (
                         <div
                             key={slide.headline}
-                            className={`hero-slide ${index === currentSlide ? 'active' : ''}`}
+                            className={`hero-slide ${index === currentSlide ? 'active' : ''} ${isAnimating && index === prevSlide ? 'leaving' : ''}`}
                             aria-hidden={index !== currentSlide}
                         >
                             <img
@@ -117,7 +189,14 @@ const Home = () => {
                                 loading={index === 0 ? 'eager' : 'lazy'}
                                 fetchPriority={index === 0 ? 'high' : undefined}
                                 decoding="async"
+                                draggable={false}
                             />
+                            <div
+                                ref={cursorRef}
+                                className={`hero-cursor ${cursorVisible ? 'visible' : ''}`}
+                            >
+                                DRAG
+                            </div>
                             <div className="container hero-inner">
                                 <div className="hero-content">
                                     <span className="eyebrow">{slide.eyebrow}</span>
@@ -133,17 +212,7 @@ const Home = () => {
                         </div>
                     ))}
                 </div>
-                {/* 
                 <div className="container hero-controls" aria-label="Hero controls">
-                    <button
-                        type="button"
-                        className="hero-arrow"
-                        onClick={() => handleSlideChange('prev')}
-                        aria-label="Previous slide"
-                    >
-                        <ChevronLeft size={20} />
-                    </button>
-
                     <div className="hero-dots" role="tablist" aria-label="Choose a slide">
                         {heroSlides.map((slide, index) => (
                             <button
@@ -156,16 +225,7 @@ const Home = () => {
                             />
                         ))}
                     </div>
-
-                    <button
-                        type="button"
-                        className="hero-arrow"
-                        onClick={() => handleSlideChange('next')}
-                        aria-label="Next slide"
-                    >
-                        <ChevronRight size={20} />
-                    </button>
-                </div> */}
+                </div>
             </section>
 
             <section className="home-section container">
@@ -235,6 +295,52 @@ const Home = () => {
                     <Link to="/about" className="btn btn-outline">Discover Our Story</Link>
                 </div>
             </section> */}
+
+            <section className="home-section video-section container">
+                <div className="section-header">
+                    <div>
+                        <span className="eyebrow section-eyebrow">Discover</span>
+                        <h2>Discover the World of Fragrance</h2>
+                        <p className="video-subtitle">Stories, insights and experiences from the world of attars.</p>
+                    </div>
+                </div>
+                <div className="video-grid">
+                    {youtubeVideos.map((video) => (
+                        <button
+                            key={video.id}
+                            type="button"
+                            className="video-card"
+                            onClick={() => setActiveVideo(video)}
+                        >
+                            <div className="video-thumb">
+                                <img
+                                    src={`https://img.youtube.com/vi/${video.id}/hqdefault.jpg`}
+                                    alt={video.title}
+                                    loading="lazy"
+                                    decoding="async"
+                                />
+                                <span className="video-play">▶</span>
+                            </div>
+                            <h3 className="video-title">{video.title}</h3>
+                        </button>
+                    ))}
+                </div>
+            </section>
+
+            {activeVideo && (
+                <div className="video-modal" onClick={() => setActiveVideo(null)}>
+                    <div className="video-modal-content" onClick={(e) => e.stopPropagation()}>
+                        <button type="button" className="video-modal-close" onClick={() => setActiveVideo(null)}>×</button>
+                        <iframe
+                            src={`https://www.youtube.com/embed/${activeVideo.id}?autoplay=1`}
+                            title={activeVideo.title}
+                            loading="lazy"
+                            allow="autoplay; encrypted-media"
+                            allowFullScreen
+                        />
+                    </div>
+                </div>
+            )}
 
             <section className="home-cta container">
                 <div>

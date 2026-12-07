@@ -1,0 +1,51 @@
+import React from 'react';
+import { Link } from 'react-router-dom';
+import DashboardCard, { CardSkeleton, CardError, CardEmpty } from '../DashboardCard';
+import { statusLabel, statusBadgeClass } from '../analyticsMappers';
+
+export default function LatestOrders({ resource }) {
+    // Loaded once by useDashboardData; no date dependency.
+    const { data, loading, error, retry } = resource || {};
+
+    const orders = (data?.orders || []).slice(0, 5);
+
+    return (
+        <DashboardCard
+            title="Recent orders"
+            subtitle="The 5 most recent orders, not date filtered."
+            action={<Link className="btn btn-outline btn-small" to="/admin/orders">View all</Link>}
+        >
+            {loading ? <CardSkeleton rows={5} /> : null}
+            {!loading && error ? <CardError message={error} onRetry={retry} /> : null}
+            {!loading && !error && orders.length === 0 ? <CardEmpty label="No orders yet" /> : null}
+            {!loading && !error && orders.length > 0 ? (
+                <div className="dash-table-wrap">
+                    <table className="admin-table dash-orders">
+                        <thead>
+                            <tr>
+                                <th>Order</th>
+                                <th>Customer</th>
+                                <th>Date</th>
+                                <th>Status</th>
+                                <th>Payment</th>
+                                <th>Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {orders.map((order) => (
+                                <tr key={order.id}>
+                                    <td>{order.orderNumber}</td>
+                                    <td>{order.customerName || order.contactName || '-'}</td>
+                                    <td>{order.orderDate ? new Date(order.orderDate).toLocaleDateString('en-IN') : '-'}</td>
+                                    <td><span className={`status ${statusBadgeClass(order.status)}`}>{statusLabel(order.status)}</span></td>
+                                    <td><span className={`status ${order.paymentStatus === 'paid' ? 'status-good' : order.paymentStatus === 'unpaid' ? 'status-badge--placed' : ''}`}>{statusLabel(order.paymentStatus)}</span></td>
+                                    <td>Rs. {Number(order.total || 0).toLocaleString('en-IN')}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            ) : null}
+        </DashboardCard>
+    );
+}

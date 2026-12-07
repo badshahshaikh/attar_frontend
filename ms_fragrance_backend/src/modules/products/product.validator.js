@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import ValidationError from '../../core/errors/ValidationError.js';
 
 import {
@@ -9,6 +10,122 @@ import {
     validateNonNegativeInteger,
     validateRange
 } from '../../core/validation/validation.helpers.js';
+
+const PRODUCT_STATUSES = new Set(['active', 'inactive', 'draft']);
+
+function isPlainObject(value) {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function normalizeGenericFields(body, setField, { defaults = false } = {}) {
+    for (const field of ['attributes', 'dimensions', 'seo']) {
+        if (body[field] !== undefined || defaults) {
+            const value = body[field] ?? {};
+            if (!isPlainObject(value)) throw new ValidationError(`${field} must be an object`);
+            setField(field, value);
+        }
+    }
+
+    for (const field of ['options', 'variants']) {
+        if (body[field] !== undefined || defaults) {
+            const value = body[field] ?? [];
+            if (!Array.isArray(value)) throw new ValidationError(`${field} must be an array`);
+            if (value.length > 200) throw new ValidationError(`${field} cannot contain more than 200 entries`);
+            setField(field, value);
+        }
+    }
+
+    if (body.tags !== undefined || defaults) {
+        const tags = body.tags ?? [];
+        if (!Array.isArray(tags) || tags.some((tag) => typeof tag !== 'string')) {
+            throw new ValidationError('tags must be an array of text values');
+        }
+        setField('tags', tags.map((tag) => tag.trim()).filter(Boolean));
+    }
+
+    if (body.options !== undefined) {
+        for (const option of body.options) {
+            if (!isPlainObject(option) || !String(option.name || '').trim() ||
+                !Array.isArray(option.values) ||
+                option.values.some((value) => typeof value !== 'string' || !value.trim())) {
+                throw new ValidationError('Each option must have a name and a list of text values');
+            }
+        }
+    }
+
+    if (body.variants !== undefined) {
+        const ids = new Set();
+        const variants = body.variants.map((variant) => {
+            if (!isPlainObject(variant)) throw new ValidationError('Each variant must be an object');
+            const id = String(variant.id || randomUUID()).trim();
+            if (!id || id.length > 100 || ids.has(id)) {
+                throw new ValidationError('Variant IDs must be unique non-empty text');
+            }
+            ids.add(id);
+            if (!isPlainObject(variant.optionValues)) {
+                throw new ValidationError('Each variant must have optionValues as an object');
+            }
+            const normalized = {
+                id,
+                sku: variant.sku ? String(variant.sku).trim() : null,
+                optionValues: variant.optionValues,
+                price: validateNonNegativeNumber(variant.price, 'Variant price', { required: true }),
+                salePrice: variant.salePrice === undefined || variant.salePrice === null || variant.salePrice === ''
+                    ? null
+                    : validateNonNegativeNumber(variant.salePrice, 'Variant sale price'),
+                stockQuantity: variant.stockQuantity === undefined
+                    ? 0
+                    : validateNonNegativeInteger(variant.stockQuantity, 'Variant stock quantity'),
+                barcode: variant.barcode ? String(variant.barcode).trim() : null,
+                weight: variant.weight === undefined || variant.weight === null || variant.weight === ''
+                    ? null
+                    : validateNonNegativeNumber(variant.weight, 'Variant weight'),
+                images: variant.images ?? [],
+                status: variant.status || 'active',
+            };
+            if (!Array.isArray(normalized.images) || normalized.images.some((image) => typeof image !== 'string')) {
+                throw new ValidationError('Variant images must be an array of text URLs');
+            }
+            if (!['active', 'inactive'].includes(normalized.status)) {
+                throw new ValidationError('Variant status must be active or inactive');
+            }
+            return normalized;
+        });
+        setField('variants', variants);
+    }
+
+    if (body.sku !== undefined || defaults) {
+        const sku = body.sku == null || String(body.sku).trim() === '' ? null : String(body.sku).trim();
+        if (sku && sku.length > 100) throw new ValidationError('SKU must be 100 characters or fewer');
+        setField('sku', sku);
+    }
+
+    if (body.status !== undefined || defaults) {
+        const status = body.status || 'active';
+        if (!PRODUCT_STATUSES.has(status)) {
+            throw new ValidationError('Status must be active, inactive, or draft');
+        }
+        setField('status', status);
+    }
+
+    if (body.salePrice !== undefined || defaults) {
+        setField(
+            'salePrice',
+            body.salePrice === undefined || body.salePrice === null || body.salePrice === ''
+                ? null
+                : validateNonNegativeNumber(body.salePrice, 'Sale price')
+        );
+    }
+
+    if (body.weight !== undefined || defaults) {
+        setField(
+            'weight',
+            body.weight === undefined || body.weight === null || body.weight === ''
+                ? null
+                : validateNonNegativeNumber(body.weight, 'Weight')
+        );
+    }
+}
 
 
 /**
@@ -36,10 +153,7 @@ export function parseProductPayload(body) {
         'Brand'
     );
 
-    payload.fragranceType = requireText(
-        payload.fragranceType,
-        'Fragrance family'
-    );
+    payload.fragranceType = payload.fragranceType ? String(payload.fragranceType).trim() : '';
 
     // Slug: preserve an explicitly supplied valid slug; otherwise mark as
     // not-provided so the create use case can generate one from the name.
@@ -140,6 +254,8 @@ export function parseProductPayload(body) {
                 'Reviews'
             );
     }
+
+    normalizeGenericFields(payload, (key, value) => { payload[key] = value; }, { defaults: true });
 
     return payload;
 }
@@ -341,6 +457,13 @@ export function deriveSizesFromPricing(sizePricing) {
 export function ensureSizeConsistency(product) {
     const normalized = { ...product };
 
+    if (Array.isArray(product.variants) && product.variants.length > 0) {
+        normalized.stockQuantity = product.variants
+            .filter((variant) => variant.status === 'active')
+            .reduce((total, variant) => total + Number(variant.stockQuantity || 0), 0);
+        if (product.inStock !== false) normalized.inStock = normalized.stockQuantity > 0;
+    }
+
     // Normalize size pricing first.
     normalized.sizePricing = normalizeSizePricing(
         product.sizePricing
@@ -451,6 +574,8 @@ export function parsePartialProductPayload(body) {
         setField('imageUrl', optionalTextToNull(body.imageUrl));
     }
 
+    normalizeGenericFields(body, setField);
+
     // ── Array fields ─────────────────────────────────────────────────
     validateArrayFields(body, ['sizes', 'topNotes', 'heartNotes', 'baseNotes', 'imageUrls']);
 
@@ -507,4 +632,3 @@ export function parsePartialProductPayload(body) {
 
     return payload;
 }
-

@@ -9,7 +9,7 @@ export default function ReturnsPagination({ pagination, page, loading, setPage }
                 <div className="admin-pagination">
                     <button
                         type="button"
-                        className="btn btn-secondary"
+                        className="btn btn-outline"
                         disabled={!pagination.hasPreviousPage || loading}
                         onClick={() => setPage((value) => Math.max(1, value - 1))}
                     >
@@ -18,7 +18,7 @@ export default function ReturnsPagination({ pagination, page, loading, setPage }
                     <span>Page {pagination.page || page} of {pagination.totalPages}</span>
                     <button
                         type="button"
-                        className="btn btn-secondary"
+                        className="btn btn-outline"
                         disabled={!pagination.hasNextPage || loading}
                         onClick={() => setPage((value) => value + 1)}
                     >

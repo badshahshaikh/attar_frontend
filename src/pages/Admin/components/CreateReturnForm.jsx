@@ -25,7 +25,7 @@ export default function CreateReturnForm({
         <>
             <button
                 type="button"
-                className="btn btn-secondary return-back"
+                className="btn btn-outline return-back"
                 onClick={onBackToSearch}
                 disabled={eligibilityLoading}
             >

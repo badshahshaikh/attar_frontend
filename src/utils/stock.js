@@ -41,6 +41,7 @@ export function toStockQuantity(quantity) {
  */
 export function isProductAvailable(product) {
     if (!product) return false;
+    if (product.status && product.status !== 'active') return false;
 
     return product.inStock === true && toStockQuantity(product.stockQuantity) > 0;
 }

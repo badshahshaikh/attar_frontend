@@ -1,6 +1,10 @@
 import { createUsersRouter } from './users.routes.js';
 import { createUsersController } from './users.controller.js';
 import GetCustomersUseCase from './application/use-cases/GetCustomersUseCase.js';
+import CreateCustomerUseCase from './application/use-cases/CreateCustomerUseCase.js';
+import GetCustomerDetailsUseCase from './application/use-cases/GetCustomerDetailsUseCase.js';
+import UpdateCustomerUseCase from './application/use-cases/UpdateCustomerUseCase.js';
+import GetCustomerOrdersUseCase from './application/use-cases/GetCustomerOrdersUseCase.js';
 
 /**
  * UsersContainer - Dependency injection container for the registered users
@@ -12,7 +16,7 @@ import GetCustomersUseCase from './application/use-cases/GetCustomersUseCase.js'
  * Dependency flow:
  * UserRepository (existing)
  *   ↓
- * GetCustomersUseCase
+ * GetCustomersUseCase + CreateCustomerUseCase
  *   ↓
  * UsersController
  *   ↓
@@ -23,15 +27,29 @@ function createUsersContainer(dependencies = {}) {
 
     // Application layer (use cases)
     const getCustomersUseCase = new GetCustomersUseCase(userRepository);
+    const createCustomerUseCase = new CreateCustomerUseCase(userRepository);
+    const getCustomerDetailsUseCase = new GetCustomerDetailsUseCase(userRepository);
+    const updateCustomerUseCase = new UpdateCustomerUseCase(userRepository);
+    const getCustomerOrdersUseCase = new GetCustomerOrdersUseCase(userRepository);
 
     // Presentation layer
-    const usersController = createUsersController({ getCustomersUseCase });
+    const usersController = createUsersController({
+        getCustomersUseCase,
+        createCustomerUseCase,
+        getCustomerDetailsUseCase,
+        updateCustomerUseCase,
+        getCustomerOrdersUseCase
+    });
 
     const usersRouter = createUsersRouter(usersController);
 
     return Object.freeze({
         usersRouter,
-        getCustomersUseCase
+        getCustomersUseCase,
+        createCustomerUseCase,
+        getCustomerDetailsUseCase,
+        updateCustomerUseCase,
+        getCustomerOrdersUseCase
     });
 }
 

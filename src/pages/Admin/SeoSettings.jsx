@@ -1,4 +1,6 @@
 import React from 'react';
+import PageHeader from '../../components/admin/PageHeader';
+import DataTable from '../../components/admin/DataTable/DataTable';
 import { useSeoSettings } from '../../features/seo/hooks/useSeoSettings';
 import '../../styles/admin/shared/admin-shared.css';
 
@@ -20,52 +22,58 @@ export default function SeoSettings() {
 
     const inForm = isCreating || !!editing;
 
+    const columns = [
+        { key: 'route_path', header: 'Route', render: (s) => s.route_path || '-' },
+        { key: 'page_type', header: 'Page Type', render: (s) => s.page_type || '-' },
+        { key: 'seo_title', header: 'Title', render: (s) => s.seo_title || '-' },
+        { key: 'is_published', header: 'Published', render: (s) => (s.is_published ? 'Yes' : 'No') },
+    ];
+
     return (
         <section className="admin-page">
-            <div className="admin-page-heading">
-                <div>
-                    <p className="admin-eyebrow">Website</p>
-                    <h1>SEO Settings</h1>
-                    <p>Manage per-route metadata, Open Graph, Twitter cards, and structured data.</p>
-                </div>
-                <div style={{ display: 'flex', gap: '10px' }}>
-                    {!inForm && <button className="btn btn-primary" onClick={startCreate}>New SEO Setting</button>}
-                    {inForm && <button className="btn btn-outline" onClick={() => setShowJsonEditor(!showJsonEditor)}>{showJsonEditor ? 'Form Editor' : 'JSON Editor'}</button>}
-                </div>
-            </div>
+            <PageHeader
+                eyebrow="Website"
+                title="SEO Settings"
+                subtitle="Manage per-route metadata, Open Graph, Twitter cards, and structured data."
+                actions={(
+                    <>
+                        {!inForm && <button className="btn btn-primary" onClick={startCreate}>New SEO Setting</button>}
+                        {inForm && <button className="btn btn-outline" onClick={() => setShowJsonEditor(!showJsonEditor)}>{showJsonEditor ? 'Form Editor' : 'JSON Editor'}</button>}
+                    </>
+                )}
+            />
 
             {error && <div className="admin-alert">{error}</div>}
-            {success && <div className="admin-alert" style={{ backgroundColor: '#d4edda', color: '#155724' }}>{success}</div>}
+            {success && <div className="admin-alert admin-alert-success">{success}</div>}
 
             {!inForm ? (
                 <div className="admin-form">
-                    {settings.length === 0 ? (
-                        <div className="admin-state">No SEO settings yet. Create one to get started.</div>
-                    ) : (
-                        <table className="admin-table">
-                            <thead><tr><th>Route</th><th>Page Type</th><th>Title</th><th>Published</th><th>Actions</th></tr></thead>
-                            <tbody>
-                                {settings.map((s) => (
-                                    <tr key={s.route_path}>
-                                        <td>{s.route_path}</td>
-                                        <td>{s.page_type}</td>
-                                        <td>{s.seo_title || '-'}</td>
-                                        <td>{s.is_published ? 'Yes' : 'No'}</td>
-                                        <td>
-                                            <button className="btn btn-outline" onClick={() => startEdit(s)}>Edit</button>
-                                            <button className="btn btn-outline" style={{ marginLeft: 8 }} onClick={() => handleDelete(s.route_path)}>Delete</button>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    )}
+                    <DataTable
+                        ariaLabel="SEO settings"
+                        columns={columns}
+                        rows={settings}
+                        rowKey="route_path"
+                        loading={loading && settings.length === 0}
+                        emptyTitle="No SEO settings yet"
+                        emptyMessage="Create one to get started."
+                        rowActions={(s) => (
+                            <>
+                                <button className="btn btn-outline" onClick={() => startEdit(s)}>Edit</button>
+                                <button className="btn btn-outline" onClick={() => handleDelete(s.route_path)}>Delete</button>
+                            </>
+                        )}
+                    />
                 </div>
             ) : showJsonEditor ? (
                 <div className="admin-form">
                     <div className="admin-field admin-field-wide">
                         <span>JSON Configuration</span>
-                        <textarea className="admin-textarea" value={jsonText} onChange={(e) => setJsonText(e.target.value)} rows={20} style={{ fontFamily: 'monospace', fontSize: '14px' }} />
+                        <textarea
+                            className="admin-json-textarea"
+                            value={jsonText}
+                            onChange={(e) => setJsonText(e.target.value)}
+                            rows={20}
+                        />
                         {jsonError && <div className="admin-alert">{jsonError}</div>}
                     </div>
                     <div className="admin-form-actions">
@@ -90,7 +98,7 @@ export default function SeoSettings() {
                         <div className="admin-field admin-field-wide"><span>SEO Title</span>
                             <input type="text" value={form.seo_title || ''} onChange={(e) => handleFieldChange('seo_title', e.target.value)} placeholder="Page title" /></div>
                         <div className="admin-field admin-field-wide"><span>Meta Description</span>
-                            <textarea className="admin-textarea" rows={3} value={form.meta_description || ''} onChange={(e) => handleFieldChange('meta_description', e.target.value)} /></div>
+                            <textarea rows={3} value={form.meta_description || ''} onChange={(e) => handleFieldChange('meta_description', e.target.value)} /></div>
                         <div className="admin-field admin-field-wide"><span>Canonical URL</span>
                             <input type="text" value={form.canonical_url || ''} onChange={(e) => handleFieldChange('canonical_url', e.target.value)} placeholder="https://..." /></div>
                         <div className="admin-field"><span>Robots</span>
@@ -101,7 +109,7 @@ export default function SeoSettings() {
                         <div className="admin-field admin-field-wide"><span>OG Title</span>
                             <input type="text" value={form.og_title || ''} onChange={(e) => handleFieldChange('og_title', e.target.value)} /></div>
                         <div className="admin-field admin-field-wide"><span>OG Description</span>
-                            <textarea className="admin-textarea" rows={2} value={form.og_description || ''} onChange={(e) => handleFieldChange('og_description', e.target.value)} /></div>
+                            <textarea rows={2} value={form.og_description || ''} onChange={(e) => handleFieldChange('og_description', e.target.value)} /></div>
                         <div className="admin-field admin-field-wide"><span>OG Image URL</span>
                             <input type="text" value={form.og_image || ''} onChange={(e) => handleFieldChange('og_image', e.target.value)} placeholder="https://..." /></div>
                     </div>
@@ -112,7 +120,7 @@ export default function SeoSettings() {
                         <div className="admin-field admin-field-wide"><span>Twitter Title</span>
                             <input type="text" value={form.twitter_title || ''} onChange={(e) => handleFieldChange('twitter_title', e.target.value)} /></div>
                         <div className="admin-field admin-field-wide"><span>Twitter Description</span>
-                            <textarea className="admin-textarea" rows={2} value={form.twitter_description || ''} onChange={(e) => handleFieldChange('twitter_description', e.target.value)} /></div>
+                            <textarea rows={2} value={form.twitter_description || ''} onChange={(e) => handleFieldChange('twitter_description', e.target.value)} /></div>
                         <div className="admin-field admin-field-wide"><span>Twitter Image URL</span>
                             <input type="text" value={form.twitter_image || ''} onChange={(e) => handleFieldChange('twitter_image', e.target.value)} placeholder="https://..." /></div>
                     </div>
@@ -120,13 +128,16 @@ export default function SeoSettings() {
                         <h3>Structured Data (JSON)</h3>
                         <div className="admin-field admin-field-wide">
                             <span>JSON-LD Object</span>
-                            <textarea className="admin-textarea" rows={8} style={{ fontFamily: 'monospace', fontSize: '13px' }}
+                            <textarea
+                                rows={8}
+                                className="admin-json-textarea admin-json-textarea--compact"
                                 value={typeof form.structured_data === 'string' ? form.structured_data : JSON.stringify(form.structured_data || {}, null, 2)}
                                 onChange={(e) => {
                                     const v = e.target.value;
                                     try { handleFieldChange('structured_data', JSON.parse(v)); }
                                     catch { handleFieldChange('structured_data', v); }
-                                }} />
+                                }}
+                            />
                         </div>
                     </div>
                     <div className="admin-form-actions">

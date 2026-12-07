@@ -39,8 +39,8 @@ test('validateGuestOrder never trusts prices/totals from the client (ignores any
         items: [{ productId: 3, size: '3ml', quantity: 1, unitPrice: 999999, lineTotal: 999999 }],
     });
 
-    // The validated item carries only productId/size/quantity — no price fields.
-    assert.deepEqual(payload.items[0], { productId: 3, size: '3ml', quantity: 1 });
+    // The validated item carries productId/size/quantity and a normalized variantId — no price fields.
+    assert.deepEqual(payload.items[0], { productId: 3, size: '3ml', quantity: 1, variantId: null });
     assert.equal(payload.subtotal, undefined, 'no subtotal is derived from the request');
     assert.equal(payload.total, undefined, 'no total is derived from the request');
 });

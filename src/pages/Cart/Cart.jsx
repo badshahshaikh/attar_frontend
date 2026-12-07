@@ -26,26 +26,38 @@ const Cart = () => {
     // product may have sold out in another tab or on another device). A failed
     // refresh keeps the stored values - the server re-validates stock again,
     // atomically, when the order is placed.
-    const cartProductKey = items.map(item => item.productId).join(',');
+    const cartProductKey = JSON.stringify(items.map((item) => ({
+        productId: item.productId,
+        size: item.size,
+        variantId: item.variantId || null,
+    })));
     useEffect(() => {
         if (!cartProductKey) return undefined;
 
         let cancelled = false;
-        const ids = [...new Set(cartProductKey.split(',').map(Number))];
+        const lines = JSON.parse(cartProductKey);
+        const ids = [...new Set(lines.map((item) => Number(item.productId)))];
 
         Promise.all(
             ids.map(id =>
-                fetchProductById(id)
-                    .then(product => ({
-                        productId: Number(product.id),
-                        inStock: product.inStock,
-                        stockQuantity: product.stockQuantity,
-                    }))
-                    .catch(() => null)
+                fetchProductById(id).then((product) => [Number(product.id), product]).catch(() => null)
             )
-        ).then(snapshots => {
+        ).then((products) => {
             if (cancelled) return;
-            const fresh = snapshots.filter(Boolean);
+            const productsById = new Map(products.filter(Boolean));
+            const fresh = lines.map((line) => {
+                const product = productsById.get(Number(line.productId));
+                if (!product) return null;
+                const variant = line.variantId
+                    ? (product.variants || []).find((item) => String(item.id) === String(line.variantId))
+                    : null;
+                return {
+                    ...line,
+                    inStock: product.inStock && (!product.status || product.status === 'active') &&
+                        (!line.variantId || variant?.status === 'active'),
+                    stockQuantity: line.variantId ? Number(variant?.stockQuantity || 0) : product.stockQuantity,
+                };
+            }).filter(Boolean);
             if (fresh.length > 0) {
                 dispatch({ type: 'REFRESH_STOCK', payload: fresh });
             }
@@ -67,7 +79,7 @@ const Cart = () => {
     const shippingCharge = items.length > 0 ? (cartSubtotal > 5000 ? 0 : 150) : 0;
     const finalTotal = cartSubtotal + shippingCharge;
 
-    const handleQuantityChange = (productId, size, type, currentQuantity) => {
+    const handleQuantityChange = (productId, size, variantId, type, currentQuantity) => {
         let newQuantity = currentQuantity;
         if (type === 'inc') {
             newQuantity += 1;
@@ -78,15 +90,15 @@ const Cart = () => {
         if (newQuantity !== currentQuantity) {
             dispatch({
                 type: 'UPDATE_QUANTITY',
-                payload: { productId, size, quantity: newQuantity }
+                payload: { productId, size, variantId, quantity: newQuantity }
             });
         }
     };
 
-    const handleRemoveItem = (productId, size) => {
+    const handleRemoveItem = (productId, size, variantId) => {
         dispatch({
             type: 'REMOVE_FROM_CART',
-            payload: { productId, size }
+            payload: { productId, size, variantId }
         });
     };
 
@@ -127,7 +139,11 @@ const Cart = () => {
                                     </div>
                                     <div className="cart-item-details">
                                         <Link to={cartItemUrl(item)} className="cart-item-name">{item.name}</Link>
-                                        <span className="cart-item-size">Size: {item.size}</span>
+                                        <span className="cart-item-size">
+                                            {item.variantId
+                                                ? `Options: ${Object.values(item.variantOptions || {}).join(' / ')}`
+                                                : item.size ? `Size: ${item.size}` : ''}
+                                        </span>
                                         {isKnownUnavailable(item) && (
                                             <span className="cart-item-out-of-stock">Out of Stock</span>
                                         )}
@@ -135,7 +151,7 @@ const Cart = () => {
                                         <div className="mobile-price">₹{item.price.toLocaleString()}</div>
                                         <button
                                             className="remove-btn mobile-remove"
-                                            onClick={() => handleRemoveItem(item.productId, item.size)}
+                                            onClick={() => handleRemoveItem(item.productId, item.size, item.variantId)}
                                         >
                                             <Trash2 size={16} /> Remove
                                         </button>
@@ -148,11 +164,11 @@ const Cart = () => {
 
                                 <div className="cart-item-qty">
                                     <div className="qty-selector small">
-                                        <button onClick={() => handleQuantityChange(item.productId, item.size, 'dec', item.quantity)} disabled={item.quantity <= 1}>
+                                        <button onClick={() => handleQuantityChange(item.productId, item.size, item.variantId, 'dec', item.quantity)} disabled={item.quantity <= 1}>
                                             <Minus size={14} />
                                         </button>
                                         <span>{item.quantity}</span>
-                                        <button onClick={() => handleQuantityChange(item.productId, item.size, 'inc', item.quantity)} disabled={item.quantity >= getAvailableStock(item)}>
+                                        <button onClick={() => handleQuantityChange(item.productId, item.size, item.variantId, 'inc', item.quantity)} disabled={item.quantity >= getAvailableStock(item)}>
                                             <Plus size={14} />
                                         </button>
                                     </div>
@@ -165,7 +181,7 @@ const Cart = () => {
                                 <div className="cart-item-remove desktop-only">
                                     <button
                                         className="remove-btn"
-                                        onClick={() => handleRemoveItem(item.productId, item.size)}
+                                        onClick={() => handleRemoveItem(item.productId, item.size, item.variantId)}
                                         aria-label="Remove item"
                                     >
                                         <Trash2 size={18} />

@@ -6,15 +6,15 @@ import cookieParser from 'cookie-parser';
 import { config } from './config/env.js';
 import { corsOptions } from './config/cors.js';
 import { errorHandler } from './shared/errors/error-handler.js';
+import { retryAfterForUnavailable } from './shared/middleware/retry-after.js';
 import { createContainer } from './composition/container.js';
 import { createCustomerContainer } from './modules/customer/customer.container.js';
 import { createPaymentWebhookRouter } from './modules/customer/payment-webhook.router.js';
 import { checkDatabaseConnection } from './shared/database/index.js';
 
 const app = express();
-// [FIXED] MSF-AUTH-04: Enable proxy trust for accurate client IP resolution behind reverse proxies (Vercel/Render)
-app.set('trust proxy', 1);
-const { productRouter, catalogRouter, authRouter, settingsRouter, seoRouter, customerRouter, usersRouter, ordersRouter, returnsRouter } = createContainer();
+if (process.env.VERCEL || process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
+const { productRouter, catalogRouter, authRouter, settingsRouter, seoRouter, customerRouter, usersRouter, ordersRouter, returnsRouter, analyticsRouter } = createContainer();
 const uploadDir = config.uploads.directory;
 
 // Webhook router needs the raw body before express.json() strips it.
@@ -23,6 +23,7 @@ const paymentWebhook = createPaymentWebhookRouter(customerContainer.customerServ
 
 app.use(cors(corsOptions));
 app.use(cookieParser());
+app.use(retryAfterForUnavailable);
 
 // Raw-body webhook route (must come before express.json).
 app.use('/api/webhooks', paymentWebhook);
@@ -41,6 +42,7 @@ app.use('/api/customer', customerRouter);
 app.use('/api/users', usersRouter);
 app.use('/api/orders', ordersRouter);
 app.use('/api/returns', returnsRouter);
+app.use('/api/analytics', analyticsRouter);
 
 app.get('/api/health', (req, res) => {
     res.json({
@@ -58,7 +60,7 @@ app.get('/api/health/db', async (req, res) => {
     } catch (error) {
         res.status(503).json({
             connected: false,
-            error: error.message,
+            error: error.isOperational ? error.message : 'Database unavailable',
         });
     }
 });

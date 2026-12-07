@@ -1,4 +1,5 @@
 import React from 'react';
+import PageHeader from '../../components/admin/PageHeader';
 import { useFooterSettings } from '../../features/footer-settings/hooks/useFooterSettings';
 import '../../styles/admin/shared/admin-shared.css';
 
@@ -31,21 +32,19 @@ export default function FooterSettings() {
 
     return (
         <section className="admin-page">
-            <div className="admin-page-heading">
-                <div>
-                    <p className="admin-eyebrow">Website</p>
-                    <h1>Footer Settings</h1>
-                    <p>Manage your website footer content and contact information.</p>
-                </div>
-                <div style={{ display: 'flex', gap: '10px' }}>
+            <PageHeader
+                eyebrow="Website"
+                title="Footer Settings"
+                subtitle="Manage your website footer content and contact information."
+                actions={(
                     <button
                         className="btn btn-outline"
                         onClick={() => setShowJsonEditor(!showJsonEditor)}
                     >
                         {showJsonEditor ? 'Form Editor' : 'JSON Editor'}
                     </button>
-                </div>
-            </div>
+                )}
+            />
 
             {error && <div className="admin-alert">{error}</div>}
             {success && <div className="admin-alert" style={{ backgroundColor: '#d4edda', color: '#155724' }}>{success}</div>}
@@ -55,7 +54,6 @@ export default function FooterSettings() {
                     <div className="admin-field admin-field-wide">
                         <span>JSON Configuration</span>
                         <textarea
-                            className="admin-textarea"
                             value={jsonText}
                             onChange={(e) => setJsonText(e.target.value)}
                             rows={20}
@@ -87,7 +85,6 @@ export default function FooterSettings() {
                         <div className="admin-field admin-field-wide">
                             <span>Brand Description</span>
                             <textarea
-                                className="admin-textarea"
                                 value={settings.brand.description}
                                 onChange={(e) => handleInputChange('brand', 'description', e.target.value)}
                                 rows={3}
@@ -138,7 +135,6 @@ export default function FooterSettings() {
                         <div className="admin-field admin-field-wide">
                             <span>Address</span>
                             <textarea
-                                className="admin-textarea"
                                 value={settings.contact.address}
                                 onChange={(e) => handleInputChange('contact', 'address', e.target.value)}
                                 rows={2}
@@ -258,7 +254,6 @@ export default function FooterSettings() {
                         <div className="admin-field admin-field-wide">
                             <span>Newsletter Description</span>
                             <textarea
-                                className="admin-textarea"
                                 value={settings.newsletter.description}
                                 onChange={(e) => handleInputChange('newsletter', 'description', e.target.value)}
                                 rows={2}

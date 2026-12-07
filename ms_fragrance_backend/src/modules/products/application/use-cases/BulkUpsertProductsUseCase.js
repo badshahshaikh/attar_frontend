@@ -49,7 +49,15 @@ class BulkUpsertProductsUseCase {
                 continue;
             }
             try {
-                const validated = parseProductPayload(item);
+                const existing = await this.productRepository.findById(Number(item.id));
+                const mergedPayload = {
+                    ...(existing ? toProduct(existing) : {}),
+                    ...item,
+                };
+                if (item.fragranceFamily !== undefined && item.fragranceType === undefined) {
+                    mergedPayload.fragranceType = item.fragranceFamily;
+                }
+                const validated = parseProductPayload(mergedPayload);
                 const normalized = ensureSizeConsistency(validated);
                 updatePayloads.push({ id: Number(item.id), payload: normalized });
             } catch (err) {

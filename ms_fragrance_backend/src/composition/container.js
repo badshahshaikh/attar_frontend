@@ -14,6 +14,7 @@ import { createCustomerContainer } from '../modules/customer/customer.container.
 import { createUsersContainer } from '../modules/users/users.container.js';
 import { createOrdersContainer } from '../modules/orders/orders.container.js';
 import { createReturnsContainer } from '../modules/returns/returns.container.js';
+import { createAnalyticsContainer } from '../modules/analytics/analytics.container.js';
 
 function createContainer(dependencies = {}) {
     const query = dependencies.query || database.query;
@@ -33,7 +34,10 @@ function createContainer(dependencies = {}) {
     // Customer accounts module (addresses + orders)
     const customerContainer = createCustomerContainer({ query });
 
-    const userRepository = createUserRepository({ query });
+    const userRepository = createUserRepository({
+        query,
+        withTransaction: dependencies.withTransaction || database.withTransaction
+    });
     const authService = createAuthService({
         userRepository,
         orderRepository: customerContainer.orderRepository,
@@ -57,6 +61,9 @@ function createContainer(dependencies = {}) {
     // Admin returns module — own tables, same query/transaction plumbing
     const returnsContainer = createReturnsContainer({ query });
 
+    // Admin analytics module — read-only aggregate queries over existing tables
+    const analyticsContainer = createAnalyticsContainer({ query });
+
     return Object.freeze({
         productRouter: productsContainer.productRouter,
         catalogRouter: catalogContainer.catalogRouter,
@@ -67,6 +74,7 @@ function createContainer(dependencies = {}) {
         usersRouter: usersContainer.usersRouter,
         ordersRouter: ordersContainer.ordersRouter,
         returnsRouter: returnsContainer.returnsRouter,
+        analyticsRouter: analyticsContainer.analyticsRouter,
     });
 }
 

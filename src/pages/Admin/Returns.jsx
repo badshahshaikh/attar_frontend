@@ -11,12 +11,13 @@ import {
 import { fetchOrders } from '../../services/adminOrderService';
 import '../../styles/admin/pages/returns.css';
 
+import DataTable from '../../components/admin/DataTable/DataTable';
 import { statusLabel } from './returnsConstants';
-import { formatMoney, lineTotalSum } from './returnsFormat';
+import { formatMoney, formatDate, lineTotalSum } from './returnsFormat';
 import ReturnsListHeader from './components/ReturnsListHeader';
 import ReturnsToolbar from './components/ReturnsToolbar';
-import ReturnsTable from './components/ReturnsTable';
 import ReturnsPagination from './components/ReturnsPagination';
+import ReturnStatusBadge from './components/ReturnStatusBadge';
 import ReturnDetailsModal from './components/ReturnDetailsModal';
 import CreateReturnModal from './components/CreateReturnModal';
 
@@ -464,6 +465,66 @@ export default function Returns() {
     const returns = data.returns || [];
     const totalReturns = pagination.totalReturns ?? returns.length;
 
+    const columns = [
+        {
+            key: 'returnNumber',
+            header: 'Return',
+            render: (row) => (
+                <div className="admin-user-cell">
+                    <strong>{row.returnNumber}</strong>
+                    {row.inspectedAt && (
+                        <span className="muted">Inspected {formatDate(row.inspectedAt)}</span>
+                    )}
+                </div>
+            ),
+        },
+        {
+            key: 'orderNumber',
+            header: 'Order',
+            render: (row) => <strong>#{row.orderNumber}</strong>,
+        },
+        {
+            key: 'createdAt',
+            header: 'Created',
+            render: (row) => formatDate(row.createdAt),
+        },
+        {
+            key: 'status',
+            header: 'Status',
+            render: (row) => <ReturnStatusBadge status={row.status} />,
+        },
+        {
+            key: 'refund',
+            header: 'Refund',
+            align: 'right',
+            render: (row) => (
+                row.refundAmount != null ? (
+                    <span className="status status-good">{formatMoney(row.refundAmount)}</span>
+                ) : row.status === 'refund_pending' ? (
+                    <span className="status status-warning">Pending</span>
+                ) : (
+                    '-'
+                )
+            ),
+        },
+        {
+            key: 'actions',
+            header: '',
+            render: (row) => (
+                <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={(event) => {
+                        event.stopPropagation();
+                        handleView(row);
+                    }}
+                >
+                    View
+                </button>
+            ),
+        },
+    ];
+
     return (
         <section className="admin-page">
             <ReturnsListHeader
@@ -472,34 +533,38 @@ export default function Returns() {
                 onNewReturn={openCreate}
             />
 
-            <ReturnsToolbar
-                search={search}
-                statusFilter={statusFilter}
-                onSearchChange={(value) => {
-                    setSearch(value);
-                    setPage(1);
-                }}
-                onStatusChange={(value) => {
-                    setStatusFilter(value);
-                    setPage(1);
-                }}
-            />
-
-            {error ? (
-                <div className="admin-alert">{error}</div>
-            ) : (
-                <ReturnsTable
-                    loading={loading}
-                    returns={returns}
-                    onView={handleView}
-                />
-            )}
-
-            <ReturnsPagination
-                pagination={pagination}
-                page={page}
+            <DataTable
+                ariaLabel="Returns"
+                columns={columns}
+                rows={returns}
+                rowKey="id"
                 loading={loading}
-                setPage={setPage}
+                error={error}
+                emptyTitle="No returns found."
+                emptyMessage=""
+                onRowClick={handleView}
+                toolbar={(
+                    <ReturnsToolbar
+                        search={search}
+                        statusFilter={statusFilter}
+                        onSearchChange={(value) => {
+                            setSearch(value);
+                            setPage(1);
+                        }}
+                        onStatusChange={(value) => {
+                            setStatusFilter(value);
+                            setPage(1);
+                        }}
+                    />
+                )}
+                pagination={pagination.totalPages > 1 ? (
+                    <ReturnsPagination
+                        pagination={pagination}
+                        page={page}
+                        loading={loading}
+                        setPage={setPage}
+                    />
+                ) : null}
             />
 
             {selectedReturn && (

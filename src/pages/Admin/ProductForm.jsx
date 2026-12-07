@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import ProductFormFields from '../../components/admin/ProductFormFields';
 import ImageUpload from '../../components/admin/ImageUpload';
+import PageHeader from '../../components/admin/PageHeader';
 import { useProductForm } from '../../features/products/hooks/useProductForm';
 import '../../styles/admin/shared/admin-shared.css';
 import { generateProductWithAI, generateProductImageWithAI } from '../../services/productService';
@@ -78,14 +79,12 @@ export default function ProductForm() {
 
 
 
-            <div className="admin-page-heading">
-                <div>
-                    <p className="admin-eyebrow">Catalog</p>
-                    <h1>{editing ? 'Edit product' : 'Create product'}</h1>
-                    <p>{editing ? 'Update the product details and save the changes.' : 'Add a product to the live catalog.'}</p>
-                </div>
-                <Link className="btn btn-outline" to="/admin/products">Cancel</Link>
-            </div>
+            <PageHeader
+                eyebrow="Catalog"
+                title={editing ? 'Edit product' : 'Create product'}
+                subtitle={editing ? 'Update the product details and save the changes.' : 'Add a product to the live catalog.'}
+                actions={<Link className="btn btn-outline" to="/admin/products">Cancel</Link>}
+            />
 
             <div className="admin-ai-product">
                 <div className="admin-ai-product-content">

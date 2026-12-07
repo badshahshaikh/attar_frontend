@@ -188,6 +188,7 @@ const Checkout = () => {
                 items: items.map((item) => ({
                     productId: item.productId,
                     size: item.size,
+                    variantId: item.variantId || undefined,
                     quantity: item.quantity,
                 })),
             });
@@ -221,6 +222,7 @@ const Checkout = () => {
         items: items.map((item) => ({
             productId: item.productId,
             size: item.size,
+            variantId: item.variantId || undefined,
             quantity: item.quantity,
         })),
     });
@@ -431,7 +433,11 @@ const Checkout = () => {
                                 </div>
                                 <div className="checkout-item-details">
                                     <h4 className="checkout-item-name">{item.name}</h4>
-                                    <span className="checkout-item-size">Size: {item.size}</span>
+                                    <span className="checkout-item-size">
+                                        {item.variantId
+                                            ? `Options: ${Object.values(item.variantOptions || {}).join(' / ')}`
+                                            : item.size ? `Size: ${item.size}` : ''}
+                                    </span>
                                 </div>
                                 <div className="checkout-item-qty">
                                     Qty: {item.quantity}
@@ -704,4 +710,3 @@ const Checkout = () => {
 };
 
 export default Checkout;
-

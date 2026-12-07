@@ -44,6 +44,8 @@ Create a public Supabase Storage bucket named `product-images` before using imag
 
 The PostgreSQL schema is in `schema.sql`. The backend initializes it when the first database query runs. Structured product fields use JSONB and database flags use PostgreSQL booleans.
 
+For an existing database, apply `migrations/002_customer_management.sql` before deploying the customer-management endpoints. Fresh databases receive the customer fields from `schema.sql`.
+
 ## Migrating Existing SQLite Data
 
 Keep the existing `data/ms_fragrance.db` file as a backup. After configuring a real `DATABASE_URL`, run:

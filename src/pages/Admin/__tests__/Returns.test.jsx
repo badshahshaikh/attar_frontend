@@ -83,12 +83,19 @@ describe('Returns admin page', () => {
     it('shows the loading state and then the returns list', async () => {
         render(<Returns />);
 
-        expect(screen.getByText('Loading returns...')).toBeInTheDocument();
+        expect(screen.getByRole('table', { name: 'Returns' })).toHaveAttribute('aria-busy', 'true');
 
         await waitFor(() => expect(screen.getByText('RET-0001')).toBeInTheDocument());
+        const table = screen.getByRole('table', { name: 'Returns' });
+        expect(table).toHaveAttribute('aria-busy', 'false');
+        expect(within(table).getByRole('columnheader', { name: 'Return' })).toBeInTheDocument();
+        expect(within(table).getByRole('columnheader', { name: 'Order' })).toBeInTheDocument();
+        expect(within(table).getByRole('columnheader', { name: 'Created' })).toBeInTheDocument();
+        expect(within(table).getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
+        expect(within(table).getByRole('columnheader', { name: 'Refund' })).toBeInTheDocument();
         expect(screen.getByText('#ORD-1001')).toBeInTheDocument();
         // Scoped to the table — the status filter dropdown also lists "Requested".
-        expect(within(screen.getByRole('table')).getByText('Requested')).toBeInTheDocument();
+        expect(within(table).getByText('Requested')).toBeInTheDocument();
     });
 
     it('shows an empty state when the backend returns no returns', async () => {
@@ -99,7 +106,7 @@ describe('Returns admin page', () => {
 
         render(<Returns />);
 
-        await screen.findByText('No returns found.');
+        expect(await screen.findByRole('status')).toHaveTextContent('No returns found.');
     });
 
     it('shows a permission error when the list request is forbidden', async () => {
@@ -109,10 +116,12 @@ describe('Returns admin page', () => {
 
         render(<Returns />);
 
-        await screen.findByText('You do not have permission to view returns.');
+        const alert = await screen.findByRole('alert');
+        expect(alert).toHaveTextContent('Unable to load data');
+        expect(alert).toHaveTextContent('You do not have permission to view returns.');
     });
 
-    it('passes the status filter to the service and resets to page 1', async () => {
+    it('passes the search and status filter to the service and resets to page 1', async () => {
         render(<Returns />);
         await screen.findByText('RET-0001');
         returnService.fetchReturns.mockClear();
@@ -124,6 +133,47 @@ describe('Returns admin page', () => {
                 page: 1, limit: 10, search: '', status: 'approved',
             })
         );
+
+        fireEvent.change(screen.getByPlaceholderText('Search returns...'), {
+            target: { value: 'RET-0001' },
+        });
+
+        await waitFor(() =>
+            expect(returnService.fetchReturns).toHaveBeenLastCalledWith({
+                page: 1, limit: 10, search: 'RET-0001', status: 'approved',
+            })
+        );
+    });
+
+    it('formats refund amounts as en-IN rupees and right-aligns the Refund column', async () => {
+        returnService.fetchReturns.mockResolvedValue({
+            returns: [{ ...listRow, status: 'refunded', refundAmount: 123456.78 }],
+            pagination: listPayload.pagination,
+        });
+
+        render(<Returns />);
+
+        const table = await screen.findByRole('table', { name: 'Returns' });
+        const header = within(table).getByRole('columnheader', { name: 'Refund' });
+        const amount = await within(table).findByText('₹1,23,456.78');
+
+        expect(header.className).toContain('text-right');
+        expect(amount.closest('td').className).toContain('text-right');
+        expect(within(table).queryByText(/Rs\./)).not.toBeInTheDocument();
+    });
+
+    it('shows pending refunds with the warning badge instead of danger', async () => {
+        returnService.fetchReturns.mockResolvedValue({
+            returns: [{ ...listRow, status: 'refund_pending' }],
+            pagination: listPayload.pagination,
+        });
+
+        render(<Returns />);
+
+        const table = await screen.findByRole('table', { name: 'Returns' });
+        const pending = within(table).getByText('Pending');
+        expect(pending.className).toContain('status-warning');
+        expect(pending.className).not.toBe('status');
     });
 
     it('opens the detail modal with order facts, items and workflow buttons', async () => {
@@ -137,6 +187,38 @@ describe('Returns admin page', () => {
         expect(screen.getByRole('button', { name: 'Approve return' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Reject return' })).toBeInTheDocument();
         expect(returnService.fetchReturnDetails).toHaveBeenCalledWith(1);
+        // The View control stops propagation, so the row handler must not fire too.
+        expect(returnService.fetchReturnDetails).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens the detail modal when a row is clicked', async () => {
+        returnService.fetchReturnDetails.mockResolvedValue({ return: baseDetail });
+
+        render(<Returns />);
+        const returnNumber = await screen.findByText('RET-0001');
+        fireEvent.click(returnNumber.closest('tr'));
+
+        await screen.findByRole('dialog', { name: 'Return details' });
+        await screen.findByText('Wrong scent');
+        expect(returnService.fetchReturnDetails).toHaveBeenCalledWith(1);
+    });
+
+    it('opens the detail modal with Enter and Space from a focused row', async () => {
+        returnService.fetchReturnDetails.mockResolvedValue({ return: baseDetail });
+
+        render(<Returns />);
+        const row = (await screen.findByText('RET-0001')).closest('tr');
+
+        fireEvent.keyDown(row, { key: 'Enter' });
+        await screen.findByRole('dialog', { name: 'Return details' });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Close return details' }));
+        await waitFor(() =>
+            expect(screen.queryByRole('dialog', { name: 'Return details' })).not.toBeInTheDocument()
+        );
+
+        fireEvent.keyDown(row, { key: ' ' });
+        await screen.findByRole('dialog', { name: 'Return details' });
     });
 
     it('requires a note before rejecting a return', async () => {
