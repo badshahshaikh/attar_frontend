@@ -1,4 +1,4 @@
-/* Shared Admin Layout Styles */
+﻿/* Shared Admin Layout Styles */
 
 .admin-shell {
   min-height: 100vh;
@@ -131,7 +131,7 @@
   font-size: .85rem;
 }
 /* SEO / form helpers */
-.admin-field-error { color: var(--color-error, #b42318); font-size: 13px; margin-top: 4px; line-height: 1.4; }
+.admin-field-error { color: var(--color-sale); font-size: 13px; margin-top: 4px; line-height: 1.4; }
 .admin-field-hint { color: var(--color-text-muted); font-size: 12px; margin-top: 4px; line-height: 1.4; }
 .admin-notice-card { border: 1px solid var(--color-border); background: var(--color-bg-secondary); padding: 14px 16px; border-radius: var(--radius-sm); margin-bottom: 16px; display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
 .admin-notice-card p { margin: 4px 0 0; color: var(--color-text-secondary); font-size: 13px; }
@@ -141,7 +141,7 @@
 .admin-modal-header h2 { margin: 0; font-size: 1.1rem; color: var(--color-text-primary); }
 .admin-modal-text { margin: 12px 0 0; color: var(--color-text-secondary); font-size: 14px; line-height: 1.6; }
 .admin-modal-actions { margin-top: 18px; display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
-.btn-danger { background: #b42318; color: #fff; border: 1px solid #b42318; }
+.btn-danger { background: var(--color-sale); color: var(--color-white); border: 1px solid var(--color-sale); }
 .btn-danger:hover:not(:disabled) { opacity: 0.92; }
 .btn-danger:disabled, .btn-outline:disabled, .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
 .admin-product-picker { position: relative; }
@@ -150,3 +150,4 @@
 .admin-product-result:last-child { border-bottom: 0; }
 .admin-product-result:hover, .admin-product-result:focus { background: var(--color-bg-secondary); outline: none; }
 .admin-product-result-muted { color: var(--color-text-muted); font-size: 12px; margin-left: 6px; }
+

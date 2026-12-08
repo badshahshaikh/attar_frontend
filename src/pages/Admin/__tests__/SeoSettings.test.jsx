@@ -52,8 +52,8 @@ describe('SeoSettings admin page', () => {
         expect(screen.getByRole('columnheader', { name: 'Route' })).toBeInTheDocument();
         expect(screen.getByRole('columnheader', { name: 'Status' })).toBeInTheDocument();
         expect(screen.getByText('/shop')).toBeInTheDocument();
-        expect(screen.getByText('Shop / general page')).toBeInTheDocument();
-        expect(screen.getByText('Published')).toBeInTheDocument();
+        expect(screen.getAllByText('Shop / general page').length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Published').length).toBeGreaterThan(0);
     });
 
     it('shows the empty state and create control', () => {
@@ -62,7 +62,7 @@ describe('SeoSettings admin page', () => {
         render(<SeoSettings />);
 
         expect(screen.getByText('No SEO settings yet')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'New SEO Setting' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'New SEO setting' })).toBeInTheDocument();
     });
 
     it('calls handleDelete from the row action', () => {
@@ -71,10 +71,11 @@ describe('SeoSettings admin page', () => {
         useSeoSettings.mockReturnValue(makeHookResult({ handleDelete }));
 
         render(<SeoSettings />);
-        fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Delete SEO setting for /shop' }));
 
         expect(handleDelete).toHaveBeenCalledWith('/shop');
     });
 });
+
 
 
