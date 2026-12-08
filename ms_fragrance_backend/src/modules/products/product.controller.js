@@ -26,7 +26,10 @@ function createProductController({
                 const result = await getProductsUseCase.execute(filters);
                 res.json(result);
             } catch (error) {
-                logger.error('[PRODUCT_LIST_ERROR]', { errorMessage: error.message });
+                logger.error('[PRODUCT_LIST_ERROR]', {
+                    errorCode: error.code || null,
+                    errorMessage: error.message,
+                });
                 const statusCode = error.statusCode || 500;
                 const message = error.isOperational ? error.message : 'Failed to fetch products';
                 res.status(statusCode).json({ error: message });

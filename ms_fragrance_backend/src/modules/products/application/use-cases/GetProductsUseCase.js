@@ -34,7 +34,10 @@ class GetProductsUseCase {
                 }
             };
         } catch (error) {
-            logger.error('[GET_PRODUCTS_ERROR]', { errorMessage: error.message });
+            logger.error('[GET_PRODUCTS_ERROR]', {
+                errorCode: error.code || null,
+                errorMessage: error.message,
+            });
             throw error;
         }
     }
