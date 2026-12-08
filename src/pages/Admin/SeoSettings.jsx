@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, Trash2 } from 'lucide-react';
+import { Search, Trash2, Loader2 } from 'lucide-react';
 import PageHeader from '../../components/admin/PageHeader';
 import { useSeoSettings } from '../../features/seo/hooks/useSeoSettings';
 import { PAGE_TYPE_LABELS } from '../../features/seo/constants/defaultSeoSettings';
@@ -158,7 +158,7 @@ export default function SeoSettings() {
                 eyebrow="Website"
                 title="SEO Settings"
                 subtitle="Manage per-route metadata, Open Graph, Twitter cards, and structured data."
-                actions={!inForm ? <button className="btn btn-primary" onClick={startCreate}>New SEO Setting</button> : null}
+                actions={!inForm ? <button className="btn btn-primary" onClick={startCreate}>New SEO setting</button> : null}
             />
 
             {error && <div className="admin-alert" role="alert">{error}</div>}
@@ -217,7 +217,7 @@ export default function SeoSettings() {
                                             <td>
                                                 <div className="seo-actions">
                                                     <button className="btn btn-outline btn-small" type="button" onClick={() => startEdit(s)}>Edit</button>
-                                                    <button className="seo-icon-btn" type="button" aria-label="Delete" title="Delete" onClick={() => (requestDelete ? requestDelete(s) : legacyHandleDelete?.(s.route_path))}>
+                                                    <button className="seo-icon-btn" type="button" aria-label={`Delete SEO setting for ${s.route_path}`} title="Delete" onClick={() => (requestDelete ? requestDelete(s) : legacyHandleDelete?.(s.route_path))}>
                                                         <Trash2 size={16} />
                                                     </button>
                                                 </div>
@@ -230,7 +230,8 @@ export default function SeoSettings() {
                     )}
                 </div>
             ) : (
-                <div className="seo-editor">
+                <div className="seo-editor-layout">
+                    <div className="seo-editor">
                     <div className="seo-editor-header">
                         <button type="button" className="seo-back" onClick={cancelEdit}>← SEO settings</button>
                         <div className="seo-editor-title-row">
@@ -261,7 +262,7 @@ export default function SeoSettings() {
                                 </div>
                                 <div className="seo-sticky-right">
                                     <button type="button" className="btn btn-outline" onClick={cancelEdit}>Cancel</button>
-                                    <button type="button" className="btn btn-primary" onClick={handleJsonSave} disabled={saving}>{saving ? 'Saving...' : 'Save changes'}</button>
+                                    <button type="button" className="btn btn-primary" onClick={handleJsonSave} disabled={saving}>{saving ? <><Loader2 size={16} className="seo-spin" aria-hidden="true" /> Saving...</> : 'Save changes'}</button>
                                 </div>
                             </div>
                         </div>
@@ -474,12 +475,13 @@ export default function SeoSettings() {
                                 </div>
                                 <div className="seo-sticky-right">
                                     <button type="button" className="btn btn-outline" onClick={cancelEdit}>Cancel</button>
-                                    <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving...' : (isCreating ? 'Create' : 'Save changes')}</button>
+                                    <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? <><Loader2 size={16} className="seo-spin" aria-hidden="true" /> Saving...</> : (isCreating ? 'Create' : 'Save changes')}</button>
                                 </div>
                             </div>
                         </form>
                     )}
-                </div>
+                    </div>
+                    </div>
             )}
 
             {deleteTarget && (
@@ -502,6 +504,15 @@ export default function SeoSettings() {
         </section>
     );
 }
+
+
+
+
+
+
+
+
+
 
 
 

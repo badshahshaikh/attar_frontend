@@ -29,7 +29,7 @@
 .seo-empty p { margin: 0; font-size: 14px; }
 
 /* Editor */
-.seo-editor { max-width: 840px; margin: 0 auto; }
+.seo-editor { width: 100%; max-width: 840px; margin: 0 auto; }
 .seo-editor-header { margin-bottom: 20px; }
 .seo-back { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--color-text-secondary); background: none; border: 0; padding: 0; margin-bottom: 10px; cursor: pointer; }
 .seo-back:hover { color: var(--color-text-primary); }
@@ -114,3 +114,12 @@
 
 
 
+
+.seo-editor-layout { display: grid; grid-template-columns: minmax(0, 840px); justify-content: center; gap: 24px; align-items: start; }
+.seo-editor-layout > .seo-editor { width: 100%; max-width: 840px; }
+@media (max-width: 390px) {
+  .seo-editor-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+.seo-spin { animation: seo-spin 0.8s linear infinite; vertical-align: middle; margin-right: 6px; }
+@keyframes seo-spin { to { transform: rotate(360deg); } }

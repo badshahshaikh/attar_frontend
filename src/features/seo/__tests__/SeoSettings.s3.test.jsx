@@ -6,7 +6,7 @@ vi.mock('../hooks/useSeoSettings', () => ({
 }));
 
 import { useSeoSettings } from '../hooks/useSeoSettings';
-import SeoSettings from '../../pages/Admin/SeoSettings';
+import SeoSettings from '../../../pages/Admin/SeoSettings';
 
 const base = () => ({
     settings: [],
