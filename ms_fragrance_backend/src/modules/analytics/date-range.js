@@ -14,6 +14,7 @@ import ValidationError from '../../core/errors/ValidationError.js';
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const MAX_RANGE_DAYS = 3660;
 
 const RANGE_KEYS = [
     'today',
@@ -65,7 +66,12 @@ function parseIstDate(value, field) {
     if (month < 1 || month > 12 || day < 1 || day > 31) {
         throw new ValidationError(`${field} is not a valid calendar date`);
     }
-    return istDayStartUtc(year, month - 1, day);
+    const parsed = istDayStartUtc(year, month - 1, day);
+    const parts = toIstParts(parsed);
+    if (parts.year !== year || parts.month !== month - 1 || parts.day !== day) {
+        throw new ValidationError(`${field} is not a valid calendar date`);
+    }
+    return parsed;
 }
 
 /**
@@ -148,6 +154,9 @@ function resolveRange({ range, from, to, now = new Date() } = {}) {
     }
 
     const span = end.getTime() - start.getTime();
+    if (span > MAX_RANGE_DAYS * MS_PER_DAY) {
+        throw new ValidationError(`Date range cannot exceed ${MAX_RANGE_DAYS} days`);
+    }
     const previousFrom = new Date(start.getTime() - span);
     const previousTo = new Date(start.getTime());
 
@@ -173,6 +182,7 @@ function pickGranularity(from, to) {
 export {
     IST_OFFSET_MS,
     MS_PER_DAY,
+    MAX_RANGE_DAYS,
     RANGE_KEYS,
     GRANULARITIES,
     toIstParts,

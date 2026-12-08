@@ -226,11 +226,15 @@ export function useDashboardData({ range, compare = false } = {}) {
         () => ({ ...rangeQuery, ...(compare ? { compare: 'true' } : {}) }),
         [rangeQuery, compare]
     );
+    const trendParams = useMemo(
+        () => ({ ...rangeQuery, ...(compare ? { compare: 'true' } : {}) }),
+        [rangeQuery, compare]
+    );
 
     const summary = useSharedQuery('summary', summaryParams);
-    const revenue = useSharedQuery('revenue', rangeQuery);
+    const revenue = useSharedQuery('revenue', trendParams);
     const orderStatus = useSharedQuery('orderStatus', rangeQuery);
-    const customers = useSharedQuery('customers', rangeQuery);
+    const customers = useSharedQuery('customers', trendParams);
     const products = useSharedQuery('products', rangeQuery);
     const orders = useSharedQuery('orders', LATEST_ORDERS_PARAMS);
 

@@ -15,6 +15,7 @@ function repo(overrides = {}) {
         getOrderCounts: async () => ({
             totalOrders: 45,
             pendingOrders: 5,
+            processingOrders: 3,
             awaitingPaymentOrders: 2,
             awaitingPaymentAmount: 1500,
             shippedOrders: 4,
@@ -36,6 +37,7 @@ test('summary computes net revenue, AOV and catalog totals', async () => {
     // Order counts (ALL orders)
     assert.equal(result.current.totalOrders, 45);
     assert.equal(result.current.pendingOrders, 5);
+    assert.equal(result.current.processingOrders, 3);
     assert.equal(result.current.awaitingPaymentOrders, 2);
     assert.equal(result.current.awaitingPaymentAmount, 1500);
     assert.equal(result.current.shippedOrders, 4);
@@ -64,6 +66,8 @@ test('summary uses the single merged metrics query when the repository provides 
                 orderCounts: {
                     totalOrders: 3,
                     pendingOrders: 1,
+                    newOrders: 1,
+                    processingOrders: 1,
                     awaitingPaymentOrders: 0,
                     awaitingPaymentAmount: 0,
                     shippedOrders: 0,
@@ -73,6 +77,8 @@ test('summary uses the single merged metrics query when the repository provides 
                 revenueMetrics: { grossRevenue: 1000, qualifyingOrders: 2, itemsSold: 2 },
                 refundsTotal: 100,
                 newCustomers: 4,
+                returnedOrders: 1,
+                refundedReturns: 2,
             };
         },
         getOrderCounts: async () => { throw new Error('should not be called'); },
@@ -88,6 +94,10 @@ test('summary uses the single merged metrics query when the repository provides 
     assert.equal(result.current.totalOrders, 3);
     assert.equal(result.current.netRevenue, 900);
     assert.equal(result.current.newCustomers, 4);
+    assert.equal(result.current.processingOrders, 1);
+    assert.equal(result.current.newOrders, 1);
+    assert.equal(result.current.returnedOrders, 1);
+    assert.equal(result.current.refundedReturns, 2);
     assert.equal(result.current.customers, 10);
 });
 

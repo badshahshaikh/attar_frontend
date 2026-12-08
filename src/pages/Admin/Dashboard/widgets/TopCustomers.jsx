@@ -8,7 +8,7 @@ export default function TopCustomers({ resource }) {
     const top = (data?.top || []).slice(0, 10);
 
     return (
-        <DashboardCard title="Top customers" subtitle="Ranked by revenue in the period.">
+        <DashboardCard title="Top customers" subtitle="Ranked by order count; revenue shown for context.">
             {loading ? <CardSkeleton /> : null}
             {!loading && error ? <CardError message={error} onRetry={retry} /> : null}
             {!loading && !error && !hasRows(top) ? <CardEmpty /> : null}
@@ -16,7 +16,7 @@ export default function TopCustomers({ resource }) {
                 <>
                     <div className="dash-scroll-wrap">
                         <div className="dash-list-scroll">
-                            <ol className="dash-rank" aria-label="Top customers ranked by revenue in the period">
+                            <ol className="dash-rank" aria-label="Top customers ranked by order count in the period">
                                 {top.map((customer, index) => (
                                     <li key={customer.customerId}>
                                         <span className="dash-rank__pos">{index + 1}</span>

@@ -75,7 +75,10 @@ export function mapStatusBreakdown(breakdown) {
 /** True when a numeric series has at least one non-zero value. */
 export function hasSeriesData(points, keys = ['revenue', 'orders']) {
     if (!Array.isArray(points) || points.length === 0) return false;
-    return points.some((point) => keys.some((key) => Number(point?.[key]) > 0));
+    return points.some((point) => keys.some((key) => {
+        const value = Number(point?.[key]);
+        return Number.isFinite(value) && value !== 0;
+    }));
 }
 
 /** True when a list has at least one row. */

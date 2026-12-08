@@ -134,7 +134,7 @@ describe('useDashboardData request dedupe', () => {
         );
     });
 
-    it('compare toggle refetches only the summary endpoint', async () => {
+    it('compare toggle refetches summary and trend endpoints with comparison enabled', async () => {
         renderHarness();
         await waitUntilReady();
 
@@ -148,9 +148,15 @@ describe('useDashboardData request dedupe', () => {
             { range: 'last7', compare: 'true' },
             expect.anything()
         );
-        expect(analyticsService.fetchRevenue).not.toHaveBeenCalled();
+        expect(analyticsService.fetchRevenue).toHaveBeenCalledWith(
+            { range: 'last7', compare: 'true' },
+            expect.anything()
+        );
+        expect(analyticsService.fetchCustomers).toHaveBeenCalledWith(
+            { range: 'last7', compare: 'true' },
+            expect.anything()
+        );
         expect(analyticsService.fetchOrderStatus).not.toHaveBeenCalled();
-        expect(analyticsService.fetchCustomers).not.toHaveBeenCalled();
         expect(analyticsService.fetchProducts).not.toHaveBeenCalled();
         expect(adminOrderService.fetchOrders).not.toHaveBeenCalled();
     });
