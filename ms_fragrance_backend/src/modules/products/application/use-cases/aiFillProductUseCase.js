@@ -5,12 +5,15 @@ class AiFillProductUseCase {
         this.productAiService = productAiService;
     }
 
-    async execute({ name }) {
+    async execute({ name, requestId } = {}) {
         try {
-            return await this.productAiService.generateProductData(name);
+            return await this.productAiService.generateProductData(name, { requestId });
         } catch (error) {
             logger.error('[AI_FILL_PRODUCT_ERROR]', {
-                productName: name,
+                requestId: requestId || null,
+                // The product name is operator-supplied user data; log its
+                // length instead of its content.
+                nameLength: name ? String(name).length : 0,
                 errorMessage: error.message
             });
 

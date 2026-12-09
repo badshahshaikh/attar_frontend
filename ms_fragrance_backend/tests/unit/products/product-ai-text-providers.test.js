@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import ProductAiService from '../../../src/shared/ai/product-ai.service.js';
 import CloudflareTextAdapter from '../../../src/shared/ai/cloudflare.text.adapter.js';
+import { createAiFillDiagnostics } from '../../../src/shared/ai/ai-fill-diagnostics.js';
 import {
     createProductTextAdapter,
     resolveTextProvider,
@@ -294,4 +295,201 @@ test('Cloudflare markdown-fenced invalid JSON still surfaces AI_INVALID_PRODUCT_
     });
     await assert.rejects(() => service.generateProductData('Royal Oud'),
         (error) => error.code === 'AI_INVALID_PRODUCT_JSON');
+});
+
+// ── 5. Safe AI Fill failure diagnostics ──────────────────────────────
+function captureErrorLogs() {
+    const original = console.error;
+    const lines = [];
+    console.error = (...args) => {
+        lines.push(args.map((value) => (typeof value === 'string' ? value : String(value))).join(' '));
+    };
+    return {
+        lines,
+        restore: () => { console.error = original; },
+    };
+}
+
+function parseDiagnosticLine(line) {
+    return JSON.parse(line.replace(/^\[AI_FILL_DIAGNOSTIC\]\s*/, ''));
+}
+
+test('AI Fill diagnostics emit one redacted structured line with truncated raw text', () => {
+    const capture = captureErrorLogs();
+    try {
+        const diagnostics = createAiFillDiagnostics({
+            requestId: 'req-123',
+            provider: 'cloudflare',
+            model: '@cf/meta/llama-3.1-8b-instruct',
+            promptLength: 42,
+            inputFields: ['name'],
+            schema: { type: 'object', properties: {}, required: [], additionalProperties: false },
+            env: {},
+        });
+
+        diagnostics.recordProviderResponse({
+            status: 200,
+            finishReason: 'length',
+            usage: { prompt: 10, completion: 20 },
+        });
+        const raw = 'Email buyer@example.com or call +91 9876543210\nsecond line';
+        diagnostics.recordRawOutput(raw);        diagnostics.recordParseAttempt('raw', new SyntaxError('Unexpected token } in JSON at position 17'));
+        diagnostics.logFailure({
+            phase: 'json-parse',
+            error: Object.assign(new Error('bad json'), { code: 'AI_INVALID_PRODUCT_JSON' }),
+        });
+
+        assert.equal(capture.lines.length, 1, 'exactly one diagnostic line');
+        const entry = parseDiagnosticLine(capture.lines[0]);
+
+        assert.equal(entry.requestId, 'req-123');
+        assert.equal(entry.provider, 'cloudflare');
+        assert.equal(entry.httpStatus, 200);
+        assert.equal(entry.finishReason, 'length');
+        assert.deepEqual(entry.usageTokens, { prompt: 10, completion: 20 });
+        assert.equal(entry.rawResponseLength, raw.length);
+        assert.ok(entry.rawResponseFirst500.includes('\\n'), 'newlines are escaped');
+        assert.ok(!entry.rawResponseFirst500.includes('buyer@example.com'));
+        assert.ok(!entry.rawResponseFirst500.includes('9876543210'));
+        assert.equal(entry.startsWithCodeFence, false);
+        assert.equal(entry.startsWithJsonBrace, false);
+        assert.equal(entry.jsonParse.failed, true);
+        assert.equal(entry.jsonParse.position, 17);
+        assert.equal(entry.outputCutOff, true);
+        assert.equal(entry.schemaValidation.ran, false);
+        assert.equal(entry.errorCode, 'AI_INVALID_PRODUCT_JSON');
+        assert.ok(!('debugFullRawResponse' in entry), 'full raw reply is off by default');
+    } finally {
+        capture.restore();
+    }
+});
+
+test('AI_FILL_DEBUG=1 adds the full raw reply, and only when explicitly enabled', () => {
+    const capture = captureErrorLogs();
+    try {
+        const diagnostics = createAiFillDiagnostics({
+            requestId: 'req-debug',
+            provider: 'cloudflare',
+            model: 'm',
+            schema: { type: 'object' },
+            env: { AI_FILL_DEBUG: '1' },
+        });
+        diagnostics.recordRawOutput('full raw reply body');
+        diagnostics.logFailure({ phase: 'json-parse', error: new Error('bad') });
+
+        const entry = parseDiagnosticLine(capture.lines[0]);
+        assert.equal(entry.debugFullRawResponse, 'full raw reply body');
+    } finally {
+        capture.restore();
+    }
+});
+
+test('schema diagnostics list the failing fields without changing the response', () => {
+    const capture = captureErrorLogs();
+    try {
+        const diagnostics = createAiFillDiagnostics({
+            requestId: 'req-schema',
+            provider: 'cloudflare',
+            model: 'm',
+            schema: {
+                type: 'object',
+                properties: { name: { type: 'string' }, description: { type: 'string' } },
+                required: ['name', 'description'],
+                additionalProperties: false,
+            },
+            env: {},
+        });
+
+        const logged = diagnostics.logSchemaIssues({ parsedValue: { name: 3, extra: true } });
+        assert.ok(logged, 'schema issues are reported');
+
+        const entry = parseDiagnosticLine(capture.lines[0]);
+        assert.equal(entry.jsonParse.failed, false);
+        assert.equal(entry.schemaValidation.failed, true);
+        assert.deepEqual(entry.schemaValidation.issues.sort(), [
+            'description: missing',
+            'extra: unexpected property',
+            'name: expected string',
+        ]);
+    } finally {
+        capture.restore();
+    }
+});
+
+test('invalid Cloudflare AI Fill JSON logs provider, status and parse error but no name or token', async () => {
+    const capture = captureErrorLogs();
+    const apiToken = 'super-secret-token-value';
+    try {
+        const raw = 'not json at all {{{';
+        const { fetchImpl } = fakeFetch([cloudflareTextResponse(raw)]);
+        const service = new ProductAiService({
+            client: { responses: { create: async () => { throw new Error('must not be called'); } } },
+            textAdapter: new CloudflareTextAdapter({
+                accountId: 'a',
+                apiToken,
+                model: '@cf/meta/llama-3.1-8b-instruct',
+                fetchImpl,
+            }),
+            env: {},
+        });
+
+        await assert.rejects(
+            () => service.generateProductData('Private Product Name'),
+            (error) => error.code === 'AI_INVALID_PRODUCT_JSON'
+        );
+
+        const diagnosticLines = capture.lines.filter((line) => line.includes('[AI_FILL_DIAGNOSTIC]'));
+        assert.equal(diagnosticLines.length, 1);
+
+        const entry = parseDiagnosticLine(diagnosticLines[0]);
+        assert.equal(entry.provider, 'cloudflare');
+        assert.equal(entry.model, '@cf/meta/llama-3.1-8b-instruct');
+        assert.equal(entry.httpStatus, 200);
+        assert.equal(entry.rawResponseLength, raw.length);
+        assert.equal(entry.startsWithJsonBrace, false);
+        assert.equal(entry.jsonParse.failed, true);
+        assert.equal(entry.errorCode, 'AI_INVALID_PRODUCT_JSON');
+        assert.deepEqual(entry.inputFields, ['name']);
+
+        for (const line of capture.lines) {
+            assert.ok(!line.includes(apiToken), 'API token never logged');
+            assert.ok(!line.includes('Private Product Name'), 'product name never logged');
+        }
+    } finally {
+        capture.restore();
+    }
+});
+
+test('OpenAI incomplete responses record status, finish reason, usage and cut-off output', async () => {
+    const capture = captureErrorLogs();
+    try {
+        const client = {
+            responses: {
+                async create() {
+                    return {
+                        output_text: '{"name":',
+                        status: 'incomplete',
+                        incomplete_details: { reason: 'max_output_tokens' },
+                        usage: { input_tokens: 11, output_tokens: 22 },
+                    };
+                },
+            },
+        };
+        const service = new ProductAiService({ client, env: {} });
+
+        await assert.rejects(
+            () => service.generateProductData('Oud'),
+            (error) => error.code === 'AI_INVALID_PRODUCT_JSON'
+        );
+
+        const entry = parseDiagnosticLine(capture.lines.find((line) => line.includes('[AI_FILL_DIAGNOSTIC]')));
+        assert.equal(entry.provider, 'openai');
+        assert.equal(entry.httpStatus, 200);
+        assert.equal(entry.finishReason, 'max_output_tokens');
+        assert.deepEqual(entry.usageTokens, { prompt: 11, completion: 22 });
+        assert.equal(entry.outputCutOff, true);
+        assert.equal(entry.jsonParse.failed, true);
+    } finally {
+        capture.restore();
+    }
 });

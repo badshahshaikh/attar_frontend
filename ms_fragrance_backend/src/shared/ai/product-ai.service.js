@@ -1,4 +1,5 @@
 import { loadMasterProductImage } from './master-product-image.js';
+import { createAiFillDiagnostics } from './ai-fill-diagnostics.js';
 import AppError from '../../core/errors/AppError.js';
 
 // GPT image model used for reference-based generation. gpt-image-2 supports the
@@ -6,7 +7,7 @@ import AppError from '../../core/errors/AppError.js';
 const IMAGE_MODEL = 'gpt-image-2';
 
 class ProductAiService {
-    constructor({ client, loadMasterImage, imageAdapter, textAdapter }) {
+    constructor({ client, loadMasterImage, imageAdapter, textAdapter, env }) {
         this.client = client;
         // Injectable so tests can supply a stub; production uses the real loader.
         this.loadMasterImage = loadMasterImage || loadMasterProductImage;
@@ -21,6 +22,9 @@ class ProductAiService {
         // built-in OpenAI responses.create path in generateProductData is
         // used (gpt-5.5), preserving the existing default behaviour.
         this.textAdapter = textAdapter || null;
+        // Diagnostics read AI_FILL_DEBUG from this env. Injectable so tests can
+        // exercise debug logging without mutating process.env.
+        this.env = env || process.env;
     }
 
     buildProductDataRequest(name) {
@@ -121,7 +125,7 @@ ${name}`,
         };
     }
 
-    async generateProductData(name) {
+    async generateProductData(name, { requestId } = {}) {
         if (!name || !String(name).trim()) {
             throw new AppError(
                 'Product name is required to generate product information.',
@@ -132,39 +136,79 @@ ${name}`,
 
         const { model, instructions, text, input } =
             this.buildProductDataRequest(name.trim());
+        const schema = text.format.schema;
+
+        // Never log the prompt itself (it contains the operator-supplied product
+        // name). Only its length and the input field names are recorded.
+        const diagnostics = createAiFillDiagnostics({
+            requestId,
+            provider: this.textAdapter ? 'cloudflare' : 'openai',
+            model: this.textAdapter ? (this.textAdapter.model || 'unknown') : model,
+            promptLength: instructions.length + input.length,
+            inputFields: ['name'],
+            schema,
+            env: this.env
+        });
 
         let outputText;
 
-        if (this.textAdapter) {
-            const schema = text.format.schema;
+        try {
+            if (this.textAdapter) {
+                outputText = await this.textAdapter.generateProductJson({
+                    instructions,
+                    input,
+                    schema,
+                    diagnostics
+                });
+            } else {
+                const response = await this.client.responses.create({
+                    model,
+                    instructions,
+                    text,
+                    input
+                });
 
-            outputText = await this.textAdapter.generateProductJson({
-                instructions,
-                input,
-                schema
-            });
-        } else {
-            const response = await this.client.responses.create({
-                model,
-                instructions,
-                text,
-                input
-            });
+                // The OpenAI SDK does not expose the HTTP status; a resolved
+                // responses.create call is a 200. Status/usage explain cut-off
+                // output such as incomplete_details.reason === "max_output_tokens".
+                diagnostics.recordProviderResponse({
+                    status: 200,
+                    finishReason: response?.incomplete_details?.reason || response?.status || null,
+                    usage: response?.usage
+                        ? {
+                            prompt: response.usage.input_tokens,
+                            completion: response.usage.output_tokens
+                        }
+                        : null
+                });
 
-            outputText = response.output_text;
+                outputText = response.output_text;
+            }
+        } catch (error) {
+            // Provider-level failures (HTTP error, timeout, bad payload) never
+            // reach the parser; log them so they are distinguishable from a
+            // malformed JSON body. The adapter keeps its own safe error log.
+            diagnostics.logFailure({ phase: 'provider-call', error });
+            throw error;
         }
 
+        diagnostics.recordRawOutput(outputText);
+
         if (!outputText || typeof outputText !== 'string') {
-            throw new AppError(
+            const error = new AppError(
                 'The AI provider returned an empty product response.',
                 502,
                 'AI_EMPTY_PRODUCT_RESPONSE'
             );
+            diagnostics.logFailure({ phase: 'empty-response', error });
+            throw error;
         }
 
         try {
             return JSON.parse(outputText);
-        } catch {
+        } catch (parseError) {
+            diagnostics.recordParseAttempt('raw', parseError);
+
             // Cloudflare models may wrap JSON in markdown code fences or prefix
             // the response with explanatory text. Strip fences and retry parsing
             // only if the cleaned text is valid JSON; otherwise surface a
@@ -177,19 +221,24 @@ ${name}`,
             if (cleaned !== outputText) {
                 try {
                     return JSON.parse(cleaned);
-                } catch {
-                    throw new AppError(
+                } catch (cleanedError) {
+                    diagnostics.recordParseAttempt('fenced', cleanedError);
+                    const error = new AppError(
                         'The AI provider returned invalid product JSON.',
                         502,
                         'AI_INVALID_PRODUCT_JSON'
                     );
+                    diagnostics.logFailure({ phase: 'json-parse', error });
+                    throw error;
                 }
             }
-            throw new AppError(
+            const error = new AppError(
                 'The AI provider returned invalid product JSON.',
                 502,
                 'AI_INVALID_PRODUCT_JSON'
             );
+            diagnostics.logFailure({ phase: 'json-parse', error });
+            throw error;
         }
     }
 

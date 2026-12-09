@@ -2,6 +2,7 @@ import { parseProductIdParam, parseProductIdList, parseListQuery } from './produ
 import { FRAGRANCE_FAMILIES } from './product.constants.js';
 import { logger } from '../../shared/logging/logger.js';
 import AppError from '../../core/errors/AppError.js';
+import { randomUUID } from 'node:crypto';
 
 function createProductController({
     getProductsUseCase,
@@ -225,6 +226,9 @@ function createProductController({
             }
         },
         async aiFill(req, res) {
+            const requestId = req.id || randomUUID();
+            res.setHeader('X-Request-Id', requestId);
+
             try {
                 const { name } = req.body;
 
@@ -235,7 +239,8 @@ function createProductController({
                 }
 
                 const product = await aiFillProductUseCase.execute({
-                    name: name.trim()
+                    name: name.trim(),
+                    requestId
                 });
 
                 return res.json({
@@ -243,6 +248,7 @@ function createProductController({
                 });
             } catch (error) {
                 logger.error('[PRODUCT_AI_FILL_ERROR]', {
+                    requestId,
                     errorMessage: error.message
                 });
 

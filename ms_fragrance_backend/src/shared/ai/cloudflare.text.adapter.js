@@ -52,7 +52,7 @@ class CloudflareTextAdapter {
         );
     }
 
-    async generateProductJson({ instructions, input, schema } = {}) {
+    async generateProductJson({ instructions, input, schema, diagnostics } = {}) {
         if (!this.accountId || !this.apiToken) {
             throw new AppError(
                 'The Cloudflare text provider is not configured. Please try again later.',
@@ -87,6 +87,7 @@ class CloudflareTextAdapter {
             });
         } catch (error) {
             if (error && error.name === 'AbortError') {
+                diagnostics?.recordProviderResponse({ finishReason: 'timeout' });
                 logger.error('[CLOUDFLARE_TEXT_ERROR]', { stage: 'request', errorCode: 'TIMEOUT' });
                 throw new AppError(
                     'The product information provider timed out. Please try again later.',
@@ -101,6 +102,8 @@ class CloudflareTextAdapter {
                 'CLOUDFLARE_TEXT_REQUEST_FAILED'
             );
         }
+
+        diagnostics?.recordProviderResponse({ status: response.status });
 
         if (response.status === 429) {
             logger.error('[CLOUDFLARE_TEXT_ERROR]', { stage: 'response', statusCode: 429 });
@@ -128,6 +131,8 @@ class CloudflareTextAdapter {
             throw this.invalidResponse();
         }
 
+        diagnostics?.recordProviderPayload(payload);
+
         // Cloudflare Workers AI may return HTTP 200 with an error body when the
         // model cannot satisfy the request (e.g. "JSON Mode couldn't be met"). In
         // that case result.response is absent or null and success is false.
@@ -144,6 +149,7 @@ class CloudflareTextAdapter {
         const result = payload?.result?.response;
 
         if (typeof result === 'string') {
+            diagnostics?.recordRawOutput(result);
             if (!result.trim()) {
                 logger.error('[CLOUDFLARE_TEXT_ERROR]', {
                     stage: 'normalize',
@@ -161,7 +167,9 @@ class CloudflareTextAdapter {
             typeof result === 'object' &&
             !Array.isArray(result)
         ) {
-            return JSON.stringify(result);
+            const serialized = JSON.stringify(result);
+            diagnostics?.recordRawOutput(serialized);
+            return serialized;
         }
 
         logger.error('[CLOUDFLARE_TEXT_ERROR]', {
