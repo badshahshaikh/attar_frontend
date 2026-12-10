@@ -23,6 +23,7 @@ const FooterSettings = lazy(() => import('./pages/Admin/FooterSettings'));
 const Brands = lazy(() => import('./pages/Admin/Brands'));
 const Categories = lazy(() => import('./pages/Admin/Categories'));
 const Customers = lazy(() => import('./pages/Admin/Customers'));
+const CustomerDetails = lazy(() => import('./pages/Admin/CustomerDetails'));
 const Orders = lazy(() => import('./pages/Admin/Orders'));
 const Returns = lazy(() => import('./pages/Admin/Returns'));
 const SeoSettings = lazy(() => import('./pages/Admin/SeoSettings'));
@@ -88,6 +89,7 @@ function App() {
                             <Route path="/admin/brands" element={<Brands />} />
                             <Route path="/admin/categories" element={<Categories />} />
                             <Route path="/admin/customers" element={<Customers />} />
+                            <Route path="/admin/customers/:id" element={<CustomerDetails />} />
                             <Route path="/admin/orders" element={<Orders />} />
                             <Route path="/admin/returns" element={<Returns />} />
                             <Route path="/admin/seo" element={<SeoSettings />} />

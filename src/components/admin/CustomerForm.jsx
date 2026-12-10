@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 
 const PHONE_PATTERN = /^[6-9]\d{9}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -27,21 +27,86 @@ const EMPTY_FORM = {
     shippingAddress: { ...EMPTY_ADDRESS }
 };
 
-export default function CustomerForm({
-    isOpen,
-    onClose,
+const ADDRESS_FIELDS = [
+    ['line1', 'Street address'],
+    ['line2', 'Address line 2'],
+    ['city', 'City'],
+    ['state', 'State'],
+    ['postalCode', 'Postal/PIN code'],
+    ['country', 'Country']
+];
+
+const FORM_FIELDS = [
+    'fullName', 'email', 'phone', 'alternatePhone', 'status', 'notes',
+    'billingAddress', 'shippingAddress'
+];
+
+function isAddressPartiallyFilled(address) {
+    return Object.entries(address || {}).some(([field, value]) => (
+        field !== 'country' && String(value || '').trim()
+    ));
+}
+
+function computeDirty(current, initial) {
+    if (!current || !initial) return false;
+    for (const field of FORM_FIELDS) {
+        if (JSON.stringify(current[field]) !== JSON.stringify(initial[field])) return true;
+    }
+    return false;
+}
+
+const FIELD_ID = (prefix, field) => `${prefix}-${field}`;
+
+const CustomerForm = React.forwardRef(function CustomerForm({
+    isOpen = true,
+    onClose: _onClose,
     onSubmit,
-    submitting,
+    submitting = false,
     submitError = '',
-    initialValues = EMPTY_FORM
-}) {
+    initialValues = EMPTY_FORM,
+    onDirtyChange
+}, ref) {
     const isEditing = Boolean(initialValues.id);
+    const formRef = useRef(null);
     const [formData, setFormData] = useState(() => ({
         ...EMPTY_FORM,
         ...initialValues
     }));
+    const [sameAsBilling, setSameAsBilling] = useState(true);
     const [errors, setErrors] = useState({});
     const [touched, setTouched] = useState({});
+    const dirtyRef = useRef(false);
+
+    useImperativeHandle(ref, () => ({
+        requestSubmit: () => formRef.current?.requestSubmit()
+    }));
+
+    const dirty = useMemo(() => computeDirty(formData, initialValues), [formData, initialValues]);
+
+    useEffect(() => {
+        if (dirty === dirtyRef.current) return;
+        dirtyRef.current = dirty;
+        if (typeof onDirtyChange === 'function') onDirtyChange(dirty);
+    }, [dirty, onDirtyChange]);
+
+    // Map server 409s (EMAIL_TAKEN / PHONE_TAKEN) onto the correct field.
+    useEffect(() => {
+        if (!submitError) return;
+        const lower = String(submitError).toLowerCase();
+        if (lower.includes('email')) {
+            setErrors(prev => ({ ...prev, email: submitError }));
+            setTouched(prev => ({ ...prev, email: true }));
+        } else if (lower.includes('phone')) {
+            setErrors(prev => ({ ...prev, phone: submitError }));
+            setTouched(prev => ({ ...prev, phone: true }));
+        }
+    }, [submitError]);
+
+    useEffect(() => {
+        if (sameAsBilling) {
+            setFormData(prev => ({ ...prev, shippingAddress: { ...prev.billingAddress } }));
+        }
+    }, [sameAsBilling]);
 
     const validateField = (name, value) => {
         const trimmed = typeof value === 'string' ? value.trim() : value;
@@ -91,6 +156,7 @@ export default function CustomerForm({
 
     const handleChange = (event) => {
         const { name, value, type, checked } = event.target;
+        if (!name) return;
         const newValue = type === 'checkbox' ? checked : value;
 
         setFormData(prev => ({ ...prev, [name]: newValue }));
@@ -103,9 +169,58 @@ export default function CustomerForm({
 
     const handleBlur = (event) => {
         const { name, value } = event.target;
+        if (!name) return;
         setTouched(prev => ({ ...prev, [name]: true }));
         const error = validateField(name, value);
         setErrors(prev => ({ ...prev, [name]: error }));
+    };
+
+    const handleToggleStatus = (event) => {
+        setFormData(prev => ({ ...prev, status: event.target.checked ? 'active' : 'inactive' }));
+    };
+
+    const handleSendInviteToggle = (event) => {
+        const checked = event.target.checked;
+        setFormData(prev => ({ ...prev, sendInviteLater: checked, password: '', confirmPassword: '' }));
+        setErrors(prev => ({ ...prev, password: '', confirmPassword: '' }));
+    };
+
+    const handleBillingChange = (field, event) => {
+        setFormData(prev => {
+            const next = { ...prev, billingAddress: { ...prev.billingAddress, [field]: event.target.value } };
+            if (sameAsBilling) next.shippingAddress = { ...next.billingAddress };
+            return next;
+        });
+        if (touched.billingAddress) {
+            const error = validateBilling();
+            setErrors(prev => ({ ...prev, billingAddress: error }));
+        }
+    };
+
+    const handleShippingChange = (field, event) => {
+        setFormData(prev => ({ ...prev, shippingAddress: { ...prev.shippingAddress, [field]: event.target.value } }));
+        if (touched.shippingAddress) {
+            const error = validateShipping();
+            setErrors(prev => ({ ...prev, shippingAddress: error }));
+        }
+    };
+
+    const validateBilling = () => {
+        const values = formData.billingAddress;
+        if (!isAddressPartiallyFilled(values)) return '';
+        if (!values.line1 || !values.city || !values.state || !values.postalCode) {
+            return 'Billing address requires street, city, state and postal code';
+        }
+        return '';
+    };
+
+    const validateShipping = () => {
+        const values = formData.shippingAddress;
+        if (!isAddressPartiallyFilled(values)) return '';
+        if (!values.line1 || !values.city || !values.state || !values.postalCode) {
+            return 'Shipping address requires street, city, state and postal code';
+        }
+        return '';
     };
 
     const validateAll = () => {
@@ -124,18 +239,13 @@ export default function CustomerForm({
             newErrors.password = 'Password is required';
             hasErrors = true;
         }
-        for (const [type, address] of Object.entries({
-            billingAddress: 'Billing',
-            shippingAddress: 'Shipping'
-        })) {
-            const values = formData[type];
-            const hasAddress = Object.entries(values || {}).some(([field, value]) => (
-                field !== 'country' && String(value || '').trim()
-            ));
-            if (hasAddress && (!values.line1 || !values.city || !values.state || !values.postalCode)) {
-                newErrors[type] = `${address} address requires street, city, state and postal code`;
-                hasErrors = true;
-            }
+        if (!sameAsBilling && isAddressPartiallyFilled(formData.shippingAddress)) {
+            const error = validateShipping();
+            if (error) { newErrors.shippingAddress = error; hasErrors = true; }
+        }
+        if (isAddressPartiallyFilled(formData.billingAddress)) {
+            const error = validateBilling();
+            if (error) { newErrors.billingAddress = error; hasErrors = true; }
         }
 
         setErrors(newErrors);
@@ -144,7 +254,9 @@ export default function CustomerForm({
             email: true,
             phone: true,
             password: !isEditing,
-            confirmPassword: !isEditing
+            confirmPassword: !isEditing,
+            billingAddress: true,
+            shippingAddress: !sameAsBilling
         });
 
         return !hasErrors;
@@ -152,7 +264,6 @@ export default function CustomerForm({
 
     const handleSubmit = (event) => {
         event.preventDefault();
-
         if (!validateAll()) return;
 
         const submitData = {
@@ -163,202 +274,243 @@ export default function CustomerForm({
             notes: formData.notes.trim(),
             status: formData.status,
             billingAddress: formData.billingAddress,
-            shippingAddress: formData.shippingAddress,
+            shippingAddress: sameAsBilling ? { ...formData.billingAddress } : formData.shippingAddress,
             ...(!isEditing ? { password: formData.sendInviteLater ? undefined : formData.password } : {})
         };
 
         onSubmit(submitData);
     };
 
-    const handleSendInviteToggle = (event) => {
-        const checked = event.target.checked;
-        setFormData(prev => ({ ...prev, sendInviteLater: checked, password: '', confirmPassword: '' }));
-        setErrors(prev => ({ ...prev, password: '', confirmPassword: '' }));
-    };
+    const fieldError = (name) => touched[name] && errors[name] ? errors[name] : null;
 
     if (!isOpen) return null;
 
     return (
-        <div
-            className="admin-modal-overlay"
-            onClick={event => {
-                if (event.target === event.currentTarget && !submitting) onClose();
-            }}
-        >
-            <div
-                className="admin-modal customer-form-modal"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="customer-form-title"
-                aria-describedby="customer-form-desc"
-            >
-                <div className="admin-modal-header">
-                    <h2 id="customer-form-title">{isEditing ? 'Edit Customer' : 'Add Customer'}</h2>
-                    <button
-                        type="button"
-                        className="admin-modal-close"
-                        onClick={onClose}
+        <form ref={formRef} onSubmit={handleSubmit} className="admin-form">
+            {submitError && <div className="admin-alert" role="alert">{submitError}</div>}
+            <p id="customer-form-desc" className="admin-modal-text">
+                {isEditing ? 'Update customer information and addresses.' : 'Create a customer record for online or manual orders.'}
+            </p>
+
+            <div className="admin-form-grid">
+                <div className="admin-field admin-field-wide">
+                    <label htmlFor={FIELD_ID('customer', 'fullName')}><span>Full Name *</span></label>
+                    <input
+                        id={FIELD_ID('customer', 'fullName')}
+                        type="text"
+                        name="fullName"
+                        value={formData.fullName}
+                        onChange={handleChange}
+                        onBlur={handleBlur}
                         disabled={submitting}
-                        aria-label="Close"
-                    >
-                        ×
-                    </button>
+                        autoComplete="name"
+                        aria-describedby={fieldError('fullName') ? FIELD_ID('customer', 'fullName-error') : undefined}
+                    />
+                    {touched.fullName && errors.fullName && (
+                        <span id={FIELD_ID('customer', 'fullName-error')} className="admin-field-error">{errors.fullName}</span>
+                    )}
                 </div>
 
-                <form onSubmit={handleSubmit} className="admin-form">
-                    {submitError && <div className="admin-alert" role="alert">{submitError}</div>}
-                    <p id="customer-form-desc" className="admin-modal-text">
-                        {isEditing ? 'Update customer information and addresses.' : 'Create a customer record for online or manual orders.'}
-                    </p>
+                <div className="admin-field admin-field-wide">
+                    <label htmlFor={FIELD_ID('customer', 'phone')}><span>Phone *</span></label>
+                    <input
+                        id={FIELD_ID('customer', 'phone')}
+                        type="tel"
+                        name="phone"
+                        value={formData.phone}
+                        onChange={handleChange}
+                        onBlur={handleBlur}
+                        disabled={submitting}
+                        autoComplete="tel"
+                        placeholder="+91 98765 43210"
+                        aria-describedby={fieldError('phone') ? FIELD_ID('customer', 'phone-error') : undefined}
+                    />
+                    {touched.phone && errors.phone && (
+                        <span id={FIELD_ID('customer', 'phone-error')} className="admin-field-error">{errors.phone}</span>
+                    )}
+                </div>
 
-                    <div className="admin-form-grid">
-                        <label className="admin-field admin-field-wide">
-                            <span>Full Name *</span>
-                            <input
-                                type="text"
-                                name="fullName"
-                                value={formData.fullName}
-                                onChange={handleChange}
-                                onBlur={handleBlur}
-                                disabled={submitting}
-                                autoComplete="name"
-                                autoFocus
-                            />
-                            {touched.fullName && errors.fullName && <span className="admin-field-error">{errors.fullName}</span>}
-                        </label>
+                <div className="admin-field admin-field-wide">
+                    <label htmlFor={FIELD_ID('customer', 'email')}><span>Email (optional)</span></label>
+                    <input
+                        id={FIELD_ID('customer', 'email')}
+                        type="email"
+                        name="email"
+                        value={formData.email}
+                        onChange={handleChange}
+                        onBlur={handleBlur}
+                        disabled={submitting}
+                        autoComplete="email"
+                        aria-describedby={fieldError('email') ? FIELD_ID('customer', 'email-error') : undefined}
+                    />
+                    {touched.email && errors.email && (
+                        <span id={FIELD_ID('customer', 'email-error')} className="admin-field-error">{errors.email}</span>
+                    )}
+                </div>
 
-                        <label className="admin-field admin-field-wide">
-                            <span>Email (optional)</span>
-                            <input
-                                type="email"
-                                name="email"
-                                value={formData.email}
-                                onChange={handleChange}
-                                onBlur={handleBlur}
-                                disabled={submitting}
-                                autoComplete="email"
-                            />
-                            {touched.email && errors.email && <span className="admin-field-error">{errors.email}</span>}
-                        </label>
+                <div className="admin-field">
+                    <label htmlFor={FIELD_ID('customer', 'alternatePhone')}><span>Alternate phone</span></label>
+                    <input
+                        id={FIELD_ID('customer', 'alternatePhone')}
+                        type="tel"
+                        name="alternatePhone"
+                        value={formData.alternatePhone}
+                        onChange={handleChange}
+                        onBlur={handleBlur}
+                        disabled={submitting}
+                        aria-describedby={fieldError('alternatePhone') ? FIELD_ID('customer', 'alternatePhone-error') : undefined}
+                    />
+                    {touched.alternatePhone && errors.alternatePhone && (
+                        <span id={FIELD_ID('customer', 'alternatePhone-error')} className="admin-field-error">{errors.alternatePhone}</span>
+                    )}
+                </div>
 
-                        <label className="admin-field admin-field-wide">
-                            <span>Phone *</span>
-                            <input
-                                type="tel"
-                                name="phone"
-                                value={formData.phone}
-                                onChange={handleChange}
-                                onBlur={handleBlur}
-                                disabled={submitting}
-                                autoComplete="tel"
-                                placeholder="+91 98765 43210"
-                            />
-                            {touched.phone && errors.phone && <span className="admin-field-error">{errors.phone}</span>}
-                        </label>
+                <div className="admin-field">
+                    <label><span>Status</span>
+                        <input
+                            type="checkbox"
+                            role="switch"
+                            aria-checked={formData.status === 'active'}
+                            checked={formData.status === 'active'}
+                            onChange={handleToggleStatus}
+                            disabled={submitting}
+                        />
+                        <span style={{ marginLeft: 8 }}>{formData.status === 'active' ? 'Active' : 'Inactive'}</span>
+                    </label>
+                </div>
 
-                        <label className="admin-field">
-                            <span>Alternate phone</span>
-                            <input type="tel" name="alternatePhone" value={formData.alternatePhone} onChange={handleChange} onBlur={handleBlur} disabled={submitting} />
-                            {touched.alternatePhone && errors.alternatePhone && <span className="admin-field-error">{errors.alternatePhone}</span>}
-                        </label>
-
-                        <label className="admin-field">
-                            <span>Status</span>
-                            <select name="status" value={formData.status} onChange={handleChange} disabled={submitting}>
-                                <option value="active">Active</option>
-                                <option value="inactive">Inactive</option>
-                            </select>
-                        </label>
-
-                        {!isEditing && (
+                {!isEditing && (
+                    <>
+                        <div className="admin-field admin-field-wide">
+                            <label>
+                                <span>
+                                    <input
+                                        type="checkbox"
+                                        name="sendInviteLater"
+                                        checked={formData.sendInviteLater}
+                                        onChange={handleSendInviteToggle}
+                                        disabled={submitting}
+                                        style={{ marginRight: '8px', verticalAlign: 'middle' }}
+                                    />
+                                    Customer will set a password later
+                                </span>
+                            </label>
+                        </div>
+                        {!formData.sendInviteLater && (
                             <>
-                                <label className="admin-field admin-field-wide">
-                                    <span>
-                                        <input
-                                            type="checkbox"
-                                            name="sendInviteLater"
-                                            checked={formData.sendInviteLater}
-                                            onChange={handleSendInviteToggle}
-                                            disabled={submitting}
-                                            style={{ marginRight: '8px', verticalAlign: 'middle' }}
-                                        />
-                                        Customer will set a password later
-                                    </span>
-                                </label>
-                                {!formData.sendInviteLater && (
-                                    <>
-                                        <label className="admin-field">
-                                            <span>Password *</span>
-                                            <input type="password" name="password" value={formData.password} onChange={handleChange} onBlur={handleBlur} disabled={submitting} autoComplete="new-password" />
-                                            {touched.password && errors.password && <span className="admin-field-error">{errors.password}</span>}
-                                        </label>
-                                        <label className="admin-field">
-                                            <span>Confirm Password *</span>
-                                            <input type="password" name="confirmPassword" value={formData.confirmPassword} onChange={handleChange} onBlur={handleBlur} disabled={submitting} autoComplete="new-password" />
-                                            {touched.confirmPassword && errors.confirmPassword && <span className="admin-field-error">{errors.confirmPassword}</span>}
-                                        </label>
-                                    </>
-                                )}
+                                <div className="admin-field">
+                                    <label htmlFor={FIELD_ID('customer', 'password')}><span>Password *</span></label>
+                                    <input
+                                        id={FIELD_ID('customer', 'password')}
+                                        type="password"
+                                        name="password"
+                                        value={formData.password}
+                                        onChange={handleChange}
+                                        onBlur={handleBlur}
+                                                        disabled={submitting}
+                                        autoComplete="new-password"
+                                        aria-describedby={fieldError('password') ? FIELD_ID('customer', 'password-error') : undefined}
+                                    />
+                                    {touched.password && errors.password && (
+                                        <span id={FIELD_ID('customer', 'password-error')} className="admin-field-error">{errors.password}</span>
+                                    )}
+                                </div>
+                                <div className="admin-field">
+                                    <label htmlFor={FIELD_ID('customer', 'confirmPassword')}><span>Confirm Password *</span></label>
+                                    <input
+                                        id={FIELD_ID('customer', 'confirmPassword')}
+                                        type="password"
+                                        name="confirmPassword"
+                                        value={formData.confirmPassword}
+                                        onChange={handleChange}
+                                        onBlur={handleBlur}
+                                                        disabled={submitting}
+                                        autoComplete="new-password"
+                                        aria-describedby={fieldError('confirmPassword') ? FIELD_ID('customer', 'confirmPassword-error') : undefined}
+                                    />
+                                    {touched.confirmPassword && errors.confirmPassword && (
+                                        <span id={FIELD_ID('customer', 'confirmPassword-error')} className="admin-field-error">{errors.confirmPassword}</span>
+                                    )}
+                                </div>
                             </>
                         )}
+                    </>
+                )}
 
-                        {['billingAddress', 'shippingAddress'].map((type) => (
-                            <fieldset className="admin-field admin-field-wide" key={type}>
-                                <legend>{type === 'billingAddress' ? 'Billing address (optional)' : 'Shipping address (optional)'}</legend>
-                                <div className="admin-form-grid">
-                                    {[
-                                        ['line1', 'Street address'],
-                                        ['line2', 'Address line 2'],
-                                        ['city', 'City'],
-                                        ['state', 'State'],
-                                        ['postalCode', 'Postal/PIN code'],
-                                        ['country', 'Country']
-                                    ].map(([field, label]) => (
-                                        <label className="admin-field" key={field}>
-                                            <span>{label}{['line1', 'city', 'state', 'postalCode'].includes(field) ? ' *' : ''}</span>
-                                            <input
-                                                value={formData[type]?.[field] || ''}
-                                                aria-label={`${type === 'billingAddress' ? 'Billing' : 'Shipping'} ${label.toLowerCase()}`}
-                                                onChange={(event) => setFormData((previous) => ({
-                                                    ...previous,
-                                                    [type]: { ...previous[type], [field]: event.target.value }
-                                                }))}
-                                                maxLength={field === 'postalCode' ? 10 : field === 'country' ? 50 : undefined}
-                                                disabled={submitting}
-                                                autoComplete={field === 'postalCode' ? 'postal-code' : undefined}
-                                            />
-                                        </label>
-                                    ))}
-                                </div>
-                                {errors[type] && <span className="admin-field-error">{errors[type]}</span>}
-                            </fieldset>
+                <fieldset className="admin-field admin-field-wide">
+                    <legend>Billing address (optional)</legend>
+                    <div className="admin-form-grid">
+                        {ADDRESS_FIELDS.map(([field, label]) => (
+                            <label key={field} htmlFor={FIELD_ID('billing', field)}>
+                                <span>{label}{['line1', 'city', 'state', 'postalCode'].includes(field) ? ' *' : ''}</span>
+                                <input
+                                    id={FIELD_ID('billing', field)}
+                                    value={formData.billingAddress?.[field] || ''}
+                                    aria-label={`Billing ${label.toLowerCase()}`}
+                                    onChange={event => handleBillingChange(field, event)}
+                                    maxLength={field === 'postalCode' ? 10 : field === 'country' ? 50 : undefined}
+                                    disabled={submitting}
+                                    autoComplete={field === 'postalCode' ? 'postal-code' : undefined}
+                                />
+                            </label>
                         ))}
-
-                        <label className="admin-field admin-field-wide">
-                            <span>Customer notes</span>
-                            <textarea name="notes" value={formData.notes} onChange={handleChange} disabled={submitting} rows={3} maxLength={2000} />
-                        </label>
                     </div>
+                    {touched.billingAddress && errors.billingAddress && (
+                        <span className="admin-field-error">{errors.billingAddress}</span>
+                    )}
+                </fieldset>
 
-                    <div className="admin-modal-actions">
-                        <button
-                            type="button"
-                            className="btn btn-outline"
-                            onClick={onClose}
+                <label className="admin-field admin-field-wide">
+                    <span>
+                        <input
+                            type="checkbox"
+                            checked={sameAsBilling}
+                            onChange={event => setSameAsBilling(event.target.checked)}
                             disabled={submitting}
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            className="btn btn-primary"
-                            disabled={submitting}
-                        >
-                            {submitting ? (isEditing ? 'Saving...' : 'Creating...') : (isEditing ? 'Save Customer' : 'Create Customer')}
-                        </button>
+                            style={{ marginRight: '8px', verticalAlign: 'middle' }}
+                        />
+                        Shipping address same as billing
+                    </span>
+                </label>
+
+                <fieldset className={`admin-field admin-field-wide${sameAsBilling ? ' admin-field--hidden' : ''}`}>
+                    <legend>Shipping address (optional)</legend>
+                    <div className="admin-form-grid">
+                        {ADDRESS_FIELDS.map(([field, label]) => (
+                            <label key={field} htmlFor={FIELD_ID('shipping', field)}>
+                                <span>{label}{['line1', 'city', 'state', 'postalCode'].includes(field) ? ' *' : ''}</span>
+                                <input
+                                    id={FIELD_ID('shipping', field)}
+                                    value={sameAsBilling ? formData.billingAddress?.[field] || '' : formData.shippingAddress?.[field] || ''}
+                                    aria-label={`Shipping ${label.toLowerCase()}`}
+                                    onChange={event => handleShippingChange(field, event)}
+                                    disabled={submitting || sameAsBilling}
+                                    autoComplete={field === 'postalCode' ? 'postal-code' : undefined}
+                                />
+                            </label>
+                        ))}
                     </div>
-                </form>
+                    {!sameAsBilling && touched.shippingAddress && errors.shippingAddress && (
+                        <span className="admin-field-error">{errors.shippingAddress}</span>
+                    )}
+                </fieldset>
+
+                <div className="admin-field admin-field-wide">
+                    <label htmlFor={FIELD_ID('customer', 'notes')}><span>Customer notes</span></label>
+                    <textarea
+                        id={FIELD_ID('customer', 'notes')}
+                        name="notes"
+                        value={formData.notes}
+                        onChange={handleChange}
+                        disabled={submitting}
+                        rows={3}
+                        maxLength={2000}
+                    />
+                </div>
             </div>
-        </div>
+        </form>
     );
-}
+});
+
+CustomerForm.displayName = 'CustomerForm';
+export default CustomerForm;

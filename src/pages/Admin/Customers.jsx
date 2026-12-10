@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import PageHeader from '../../components/admin/PageHeader';
 import DataTable from '../../components/admin/DataTable/DataTable';
 import CustomerForm from '../../components/admin/CustomerForm';
+import Modal from '../../components/admin/Modal';
+import StatusBadge from '../../components/admin/StatusBadge';
 import './Customers.css';
 import {
     createCustomer,
-    fetchCustomer,
-    fetchCustomerOrders,
     fetchCustomers,
     updateCustomer
 } from '../../services/adminUserService';
@@ -21,19 +22,20 @@ const formatDate = (value) => (
         : '-'
 );
 
-const addressText = (address) => {
-    if (!address) return 'Not provided';
-    return [
-        address.line1,
-        address.line2,
-        address.city,
-        address.state,
-        address.postalCode,
-        address.country
-    ].filter(Boolean).join(', ');
+const initials = (name) => {
+    if (!name) return '?';
+    return name
+        .split(/\s+/)
+        .filter(Boolean)
+        .map(part => part.charAt(0).toUpperCase())
+        .slice(0, 2)
+        .join('');
 };
 
 export default function Customers() {
+    const navigate = useNavigate();
+    const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 640);
+
     const [data, setData] = useState({ customers: [], pagination: {} });
     const [search, setSearch] = useState('');
     const [status, setStatus] = useState('');
@@ -47,11 +49,15 @@ export default function Customers() {
     const [formCustomer, setFormCustomer] = useState(null);
     const [formError, setFormError] = useState('');
     const [saving, setSaving] = useState(false);
-    const [customerDetails, setCustomerDetails] = useState(null);
-    const [detailLoading, setDetailLoading] = useState(false);
-    const [orderData, setOrderData] = useState({ orders: [], pagination: {} });
-    const [orderPage, setOrderPage] = useState(1);
+    const [formDirty, setFormDirty] = useState(false);
     const listRequestId = useRef(0);
+    const formRef = useRef(null);
+
+    useEffect(() => {
+        const handleResize = () => setIsMobile(window.innerWidth <= 640);
+        window.addEventListener('resize', handleResize);
+        return () => window.removeEventListener('resize', handleResize);
+    }, []);
 
     const load = useCallback(async () => {
         const requestId = ++listRequestId.current;
@@ -87,24 +93,15 @@ export default function Customers() {
         setLoading(true);
     };
 
-    const openDetails = async (customer) => {
-        setCustomerDetails(null);
-        setDetailLoading(true);
-        setOrderPage(1);
-        setOrderData({ orders: [], pagination: {} });
+    const clearFilters = () => {
         setError('');
-        try {
-            const [{ customer: details }, history] = await Promise.all([
-                fetchCustomer(customer.id),
-                fetchCustomerOrders(customer.id, { page: 1, limit: 10 })
-            ]);
-            setCustomerDetails(details);
-            setOrderData(history);
-        } catch (loadError) {
-            setError(loadError.status === 404 ? 'Customer no longer exists.' : 'Unable to load customer details.');
-        } finally {
-            setDetailLoading(false);
-        }
+        setSearch('');
+        setStatus('');
+        setPage(1);
+    };
+
+    const openDetails = (customer) => {
+        navigate(`/admin/customers/${customer.id}`);
     };
 
     const handleSaveCustomer = async (payload) => {
@@ -118,16 +115,14 @@ export default function Customers() {
             if (formCustomer?.id) {
                 await updateCustomer(formCustomer.id, payload);
                 setNotice('Customer updated successfully.');
-                setFormCustomer(null);
-                await load();
-                await openDetails({ id: formCustomer.id });
             } else {
                 await createCustomer(payload);
                 setNotice('Customer created successfully.');
-                setFormCustomer(null);
-                if (page === 1) await load();
-                else setPage(1);
             }
+            setFormCustomer(null);
+            setFormDirty(false);
+            if (page === 1) await load();
+            else setPage(1);
         } catch (saveError) {
             const message = saveError.status === 401
                     ? 'Your session has expired. Please sign in again.'
@@ -135,7 +130,7 @@ export default function Customers() {
                         ? 'You do not have permission to manage customers.'
                         : [400, 409].includes(saveError.status)
                             ? saveError.message
-                            : 'Failed to save customer.'
+                            : 'Failed to save customer.';
             setError(message);
             setFormError(message);
             setLoading(false);
@@ -144,52 +139,177 @@ export default function Customers() {
         }
     };
 
-    const loadOrderPage = async (nextPage) => {
-        if (!customerDetails) return;
-        try {
-            const history = await fetchCustomerOrders(customerDetails.id, { page: nextPage, limit: 10 });
-            setOrderPage(nextPage);
-            setOrderData(history);
-        } catch {
-            setError('Unable to load customer order history.');
-        }
-    };
-
     const pagination = data.pagination || {};
-    const orderPagination = orderData.pagination || {};
+    const filtersActive = Boolean(search || status);
+    const customers = data.customers || [];
+
     const columns = [
         {
-            key: 'fullName',
-            header: 'Name',
-            sortable: true,
-            sortKey: 'name',
+            key: 'customer',
+            header: 'Customer',
             searchable: true,
-            render: (customer) => (
-                <button className="customer-name-link" type="button" onClick={() => openDetails(customer)}>
-                    {customer.fullName || '-'}
-                </button>
-            )
+            render: (customer) => {
+                const name = customer.fullName || '-';
+                return (
+                    <div className="customer-cell">
+                        <span className="customer-avatar-small">{initials(name)}</span>
+                        <div>
+                            <div className="customer-cell-name">{name}</div>
+                            <div className="customer-cell-contact">
+                                {customer.email ? <p className="customer-cell-line">{customer.email}</p> : null}
+                                {customer.phone ? <p className="customer-cell-line">{customer.phone}</p> : null}
+                                {!customer.email && !customer.phone && <p className="customer-cell-line customer-cell-line-muted">No contact details</p>}
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
         },
-        { key: 'email', header: 'Email', searchable: true, render: (customer) => customer.email || '-' },
-        { key: 'phone', header: 'Phone', searchable: true, render: (customer) => customer.phone || '-' },
-        { key: 'registeredAt', header: 'Created Date', sortable: true, sortKey: 'createdAt', render: (customer) => formatDate(customer.registeredAt) },
+        { key: 'orderCount', header: 'Orders', align: 'right', sortable: true, sortKey: 'orderCount', render: (customer) => customer.orderCount ?? 0 },
+        { key: 'totalSpent', header: 'Total spent', align: 'right', sortable: true, sortKey: 'totalOrderValue', render: (customer) => `₹${Number(customer.totalOrderValue || 0).toLocaleString('en-IN')}` },
+        { key: 'status', header: 'Status', render: (customer) => <StatusBadge status={customer.status} /> },
+        { key: 'registeredAt', header: 'Joined', sortable: true, sortKey: 'createdAt', render: (customer) => formatDate(customer.registeredAt) },
         {
-            key: 'status',
-            header: 'Status',
+            key: 'actions',
+            header: 'Actions',
+            align: 'center',
             render: (customer) => (
-                <span className={customer.status === 'active' ? 'status status-good' : 'status'}>
-                    {customer.status === 'active' ? 'Active' : 'Inactive'}
-                </span>
+                <div className="admin-row-actions">
+                    <button type="button" className="btn btn-outline btn-small" onClick={() => openDetails(customer)}>View</button>
+                    <button type="button" className="btn btn-outline btn-small" onClick={() => {
+                        setFormError('');
+                        setFormCustomer(customer);
+                    }}>Edit</button>
+                </div>
             )
         }
     ];
+
+    const emptyTitle = filtersActive ? 'No customers match your filters' : 'No customers found';
+    const emptyMessage = filtersActive ? 'Clear filters or try another search.' : 'Try another search or filter.';
+    const toolbar = (
+        <div className="admin-toolbar">
+            <label className="admin-field">
+                <span>Status</span>
+                <select value={status} onChange={(event) => { prepareListChange(); setPage(1); setStatus(event.target.value); }}>
+                    <option value="">All statuses</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                </select>
+            </label>
+            {filtersActive && (
+                <button type="button" className="btn btn-outline" onClick={clearFilters}>
+                    Clear filters
+                </button>
+            )}
+        </div>
+    );
+
+    if (isMobile) {
+        return (
+            <section className="admin-page">
+                <PageHeader
+                    eyebrow="Customers"
+                    title="Customer Management"
+                    subtitle={`${pagination.totalCustomers ?? customers.length} customers.`}
+                    actions={
+                        <button className="btn btn-primary" type="button" onClick={() => { setFormError(''); setFormCustomer({}); }}>
+                            Add Customer
+                        </button>
+                    }
+                />
+
+                {error && <div className="admin-alert" role="alert">{error}</div>}
+                {notice && <div className="admin-alert admin-alert-success" role="status">{notice}</div>}
+
+                {loading ? (
+                    <div className="admin-table-wrap" aria-busy="true">
+                        {Array.from({ length: 5 }).map((_, index) => (
+                            <div key={index} className="customer-card customer-card--skeleton">
+                                <span className="admin-skeleton" style={{ width: '44px', height: '44px', display: 'block', borderRadius: '50%' }} />
+                                <span className="admin-skeleton" style={{ width: '40%' }} />
+                                <span className="admin-skeleton" style={{ width: '30%' }} />
+                                <span className="admin-skeleton" />
+                                <span className="admin-skeleton" />
+                            </div>
+                        ))}
+                    </div>
+                ) : customers.length === 0 ? (
+                    <div className="admin-state" role="status" aria-live="polite">
+                        <h2>{emptyTitle}</h2>
+                        <p>{emptyMessage}</p>
+                        {filtersActive && <button type="button" className="btn btn-primary" onClick={clearFilters}>Clear filters</button>}
+                    </div>
+                ) : (
+                    <div className="customer-cards">
+                        {customers.map((customer) => (
+                            <article key={customer.id} className="customer-card">
+                                <div className="customer-card-header">
+                                    <span className="customer-avatar-small">{initials(customer.fullName)}</span>
+                                    <div>
+                                        <h3>{customer.fullName || '-'}</h3>
+                                        {customer.email && <p>{customer.email}</p>}
+                                        {customer.phone && <p>{customer.phone}</p>}
+                                        {!customer.email && !customer.phone && <p className="customer-cell-line-muted">No contact details</p>}
+                                    </div>
+                                    <StatusBadge status={customer.status} />
+                                </div>
+                                <div className="customer-card-body">
+                                    <div>
+                                        <span>Orders</span>
+                                        <strong>{customer.orderCount ?? 0}</strong>
+                                    </div>
+                                    <div>
+                                        <span>Total spent</span>
+                                        <strong>₹{Number(customer.totalOrderValue || 0).toLocaleString('en-IN')}</strong>
+                                    </div>
+                                    <div>
+                                        <span>Joined</span>
+                                        <strong>{formatDate(customer.registeredAt)}</strong>
+                                    </div>
+                                </div>
+                                <div className="customer-card-actions">
+                                    <button type="button" className="btn btn-outline" onClick={() => openDetails(customer)}>View</button>
+                                    <button type="button" className="btn btn-outline" onClick={() => {
+                                        setFormError('');
+                                        setFormCustomer(customer);
+                                    }}>Edit</button>
+                                </div>
+                            </article>
+                        ))}
+                    </div>
+                )}
+
+                {formCustomer && (
+                    <Modal
+                        isOpen
+                        title={formCustomer.id ? 'Edit Customer' : 'Add Customer'}
+                        onClose={() => setFormCustomer(null)}
+                        submitting={saving}
+                        primaryLabel={formCustomer.id ? 'Save Customer' : 'Create Customer'}
+                        dirty={formDirty}
+                        onDirtyChange={setFormDirty}
+                        onPrimary={() => formRef.current?.requestSubmit()}
+                    >
+                        <CustomerForm
+                            ref={formRef}
+                            initialValues={formCustomer}
+                            submitError={formError}
+                            onSubmit={handleSaveCustomer}
+                            submitting={saving}
+                        />
+                    </Modal>
+                )}
+            </section>
+        );
+    }
 
     return (
         <section className="admin-page">
             <PageHeader
                 eyebrow="Customers"
                 title="Customer Management"
-                subtitle={`${pagination.totalCustomers ?? data.customers.length} customers.`}
+                subtitle={`${pagination.totalCustomers ?? customers.length} customers.`}
                 actions={
                     <button className="btn btn-primary" type="button" onClick={() => { setFormError(''); setFormCustomer({}); }}>
                         Add Customer
@@ -197,18 +317,22 @@ export default function Customers() {
                 }
             />
 
-            {error && <div className="admin-alert" role="alert">{error}</div>}
+            {error && (
+                <div className="admin-alert" role="alert">
+                    {error}
+                    <button type="button" className="btn btn-outline" style={{ marginLeft: 10 }} onClick={load}>Retry</button>
+                </div>
+            )}
             {notice && <div className="admin-alert admin-alert-success" role="status">{notice}</div>}
 
-            <DataTable
-                ariaLabel="Customers"
-                columns={columns}
-                rows={data.customers}
-                rowKey="id"
-                loading={loading}
-                error=""
-                emptyTitle="No customers found"
-                emptyMessage="Try another search or filter."
+                <DataTable
+                    ariaLabel="Customers"
+                    columns={columns}
+                    rows={customers}
+                    rowKey="id"
+                    loading={loading}
+                    emptyTitle={emptyTitle}
+                    emptyMessage={emptyMessage}
                 searchValue={search}
                 searchLabel="Search customers"
                 searchPlaceholder="Search by name, email or phone..."
@@ -228,7 +352,7 @@ export default function Customers() {
                 paginationState={{
                     currentPage: pagination.page || page,
                     pageSize: pagination.limit || pageSize,
-                    totalRecords: pagination.totalCustomers ?? data.customers.length,
+                    totalRecords: pagination.totalCustomers ?? customers.length,
                     totalPages: pagination.totalPages,
                 }}
                 pageSizeOptions={[10, 25, 50]}
@@ -241,93 +365,28 @@ export default function Customers() {
                     setPage(1);
                     setPageSize(nextPageSize);
                 }}
-                toolbar={(
-                    <div className="admin-toolbar">
-                        <label className="admin-field">
-                            <span>Status</span>
-                            <select value={status} onChange={(event) => { prepareListChange(); setPage(1); setStatus(event.target.value); }}>
-                                <option value="">All statuses</option>
-                                <option value="active">Active</option>
-                                <option value="inactive">Inactive</option>
-                            </select>
-                        </label>
-                    </div>
-                )}
+                toolbar={toolbar}
             />
 
             {formCustomer && (
-                <CustomerForm
-                    key={formCustomer.id || 'new'}
+                <Modal
                     isOpen
-                    initialValues={formCustomer}
-                    submitError={formError}
+                    title={formCustomer.id ? 'Edit Customer' : 'Add Customer'}
                     onClose={() => setFormCustomer(null)}
-                    onSubmit={handleSaveCustomer}
                     submitting={saving}
-                />
-            )}
-
-            {(detailLoading || customerDetails) && (
-                <div className="admin-modal-overlay" onClick={(event) => {
-                    if (event.target === event.currentTarget) setCustomerDetails(null);
-                }}>
-                    <section className="admin-modal customer-details-modal" role="dialog" aria-modal="true" aria-labelledby="customer-details-title">
-                        <div className="admin-modal-header">
-                            <h2 id="customer-details-title">{detailLoading ? 'Loading customer…' : customerDetails.fullName}</h2>
-                            <button type="button" className="admin-modal-close" onClick={() => setCustomerDetails(null)} aria-label="Close customer details">×</button>
-                        </div>
-                        {detailLoading ? <p role="status">Loading customer details…</p> : (
-                            <>
-                                <div className="customer-detail-grid">
-                                    <p><strong>Customer ID:</strong> {customerDetails.id}</p>
-                                    <p><strong>Email:</strong> {customerDetails.email || 'Not provided'}</p>
-                                    <p><strong>Phone:</strong> {customerDetails.phone || '-'}</p>
-                                    <p><strong>Alternate phone:</strong> {customerDetails.alternatePhone || '-'}</p>
-                                    <p><strong>Status:</strong> {customerDetails.status}</p>
-                                    <p><strong>Created:</strong> {formatDate(customerDetails.registeredAt)}</p>
-                                    <p><strong>Updated:</strong> {formatDate(customerDetails.updatedAt)}</p>
-                                    <p><strong>Orders:</strong> {customerDetails.orderCount} · Total value: ₹{customerDetails.totalOrderValue.toLocaleString('en-IN')}</p>
-                                    <p><strong>Billing address:</strong> {addressText(customerDetails.billingAddress)}</p>
-                                    <p><strong>Shipping address:</strong> {addressText(customerDetails.shippingAddress)}</p>
-                                    <p><strong>Notes:</strong> {customerDetails.notes || 'None'}</p>
-                                </div>
-                                <div className="admin-modal-actions">
-                                    <button type="button" className="btn btn-outline" onClick={() => {
-                                        setFormCustomer(customerDetails);
-                                        setCustomerDetails(null);
-                                    }}>
-                                        Edit customer
-                                    </button>
-                                </div>
-                                <h3>Order history</h3>
-                                {orderData.orders.length ? (
-                                    <>
-                                        <div className="admin-table-wrap">
-                                            <table className="admin-table admin-table--compact" aria-label="Customer order history">
-                                                <thead><tr><th>Order</th><th>Status</th><th>Date</th><th className="text-right">Total</th></tr></thead>
-                                                <tbody>
-                                                    {orderData.orders.map((order) => (
-                                                        <tr key={order.id}>
-                                                            <td>{order.orderNumber}</td>
-                                                            <td>{order.status}</td>
-                                                            <td>{formatDate(order.createdAt)}</td>
-                                                            <td className="text-right">₹{order.total.toLocaleString('en-IN')}</td>
-                                                        </tr>
-                                                    ))}
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                        <div className="admin-pagination">
-                                            <button className="btn btn-outline btn-small" disabled={!orderPagination.hasPreviousPage} onClick={() => loadOrderPage(orderPage - 1)}>Previous</button>
-                                            <span>Page {orderPagination.page || 1} of {orderPagination.totalPages || 1}</span>
-                                            <button className="btn btn-outline btn-small" disabled={!orderPagination.hasNextPage} onClick={() => loadOrderPage(orderPage + 1)}>Next</button>
-                                        </div>
-                                    </>
-                                ) : <p>No orders yet.</p>}
-                            </>
-                        )}
-                    </section>
-                </div>
+                    primaryLabel={formCustomer.id ? 'Save Customer' : 'Create Customer'}
+                    dirty={formDirty}
+                    onDirtyChange={setFormDirty}
+                    onPrimary={() => formRef.current?.requestSubmit()}
+                >
+                    <CustomerForm
+                        ref={formRef}
+                        initialValues={formCustomer}
+                        submitError={formError}
+                        onSubmit={handleSaveCustomer}
+                        submitting={saving}
+                    />
+                </Modal>
             )}
         </section>
     );

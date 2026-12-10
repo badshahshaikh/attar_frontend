@@ -1325,3 +1325,158 @@
 .admin-json-textarea--compact {
     font-size: 0.8125rem;
 }
+
+.admin-field--hidden {
+    display: none;
+}
+
+/* ── Shared customer pop-up: drawer (desktop) / sheet (mobile) ── */
+.admin-popup-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--admin-overlay);
+    padding: var(--admin-space-5);
+}
+
+.admin-popup {
+    position: relative;
+    width: min(100%, 560px);
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-white);
+    border: 1px solid var(--color-border);
+    border-radius: var(--admin-radius-lg);
+    box-shadow: var(--shadow-hover);
+    overflow: hidden;
+}
+
+/* Wide variant for two-column dialogs (e.g. Create order). */
+.admin-popup--wide {
+    width: min(100%, 1080px);
+}
+
+.admin-popup-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--admin-space-4) var(--admin-space-5);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-white);
+}
+
+.admin-popup-header h2 {
+    margin: 0;
+    font-size: 1.15rem;
+    color: var(--color-text-primary);
+}
+
+.admin-popup-close {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--admin-radius-md);
+    background: var(--color-bg-primary);
+    color: var(--color-text-primary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.admin-popup-close:focus-visible {
+    outline: 2px solid var(--admin-focus-ring);
+    outline-offset: -2px;
+}
+
+.admin-popup-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: var(--admin-space-5);
+}
+
+.admin-popup-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--admin-space-2);
+    padding: var(--admin-space-3) var(--admin-space-5);
+    border-top: 1px solid var(--color-border);
+    background: color-mix(in srgb, var(--color-bg-primary) 92%, transparent);
+}
+
+.admin-popup-confirm {
+    text-align: center;
+}
+
+.admin-popup-confirm p {
+    margin: 0 0 var(--admin-space-4);
+    font-size: 0.95rem;
+}
+
+.admin-popup-confirm-actions {
+    display: flex;
+    gap: var(--admin-space-2);
+    justify-content: center;
+}
+
+@media (max-width: 640px) {
+    .admin-popup-backdrop {
+        padding: 0;
+        align-items: flex-end;
+        justify-content: center;
+    }
+
+    .admin-popup {
+        width: 100vw;
+        height: 100vh;
+        max-height: 100vh;
+        border-radius: 0;
+        border: 0;
+    }
+
+    .admin-popup-header {
+        padding: var(--admin-space-4) var(--admin-space-4);
+    }
+}
+
+/* ── Shared status badge ── */
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding: 0 10px;
+    border-radius: var(--admin-radius-pill);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+}
+
+.status-badge--active {
+    background: var(--admin-success-bg);
+    color: var(--admin-success-text);
+}
+
+.status-badge--inactive {
+    background: var(--admin-danger-bg);
+    color: var(--admin-danger-text);
+}
+
+.status-badge--default {
+    background: var(--admin-info-bg);
+    color: var(--admin-info-text);
+}
