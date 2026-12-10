@@ -286,160 +286,167 @@ const CustomerForm = React.forwardRef(function CustomerForm({
     if (!isOpen) return null;
 
     return (
-        <form ref={formRef} onSubmit={handleSubmit} className="admin-form">
+        <form ref={formRef} onSubmit={handleSubmit} className="admin-form admin-form--plain admin-customer-form">
             {submitError && <div className="admin-alert" role="alert">{submitError}</div>}
-            <p id="customer-form-desc" className="admin-modal-text">
-                {isEditing ? 'Update customer information and addresses.' : 'Create a customer record for online or manual orders.'}
-            </p>
 
-            <div className="admin-form-grid">
-                <div className="admin-field admin-field-wide">
-                    <label htmlFor={FIELD_ID('customer', 'fullName')}><span>Full Name *</span></label>
-                    <input
-                        id={FIELD_ID('customer', 'fullName')}
-                        type="text"
-                        name="fullName"
-                        value={formData.fullName}
-                        onChange={handleChange}
-                        onBlur={handleBlur}
-                        disabled={submitting}
-                        autoComplete="name"
-                        aria-describedby={fieldError('fullName') ? FIELD_ID('customer', 'fullName-error') : undefined}
-                    />
-                    {touched.fullName && errors.fullName && (
-                        <span id={FIELD_ID('customer', 'fullName-error')} className="admin-field-error">{errors.fullName}</span>
-                    )}
-                </div>
-
-                <div className="admin-field admin-field-wide">
-                    <label htmlFor={FIELD_ID('customer', 'phone')}><span>Phone *</span></label>
-                    <input
-                        id={FIELD_ID('customer', 'phone')}
-                        type="tel"
-                        name="phone"
-                        value={formData.phone}
-                        onChange={handleChange}
-                        onBlur={handleBlur}
-                        disabled={submitting}
-                        autoComplete="tel"
-                        placeholder="+91 98765 43210"
-                        aria-describedby={fieldError('phone') ? FIELD_ID('customer', 'phone-error') : undefined}
-                    />
-                    {touched.phone && errors.phone && (
-                        <span id={FIELD_ID('customer', 'phone-error')} className="admin-field-error">{errors.phone}</span>
-                    )}
-                </div>
-
-                <div className="admin-field admin-field-wide">
-                    <label htmlFor={FIELD_ID('customer', 'email')}><span>Email (optional)</span></label>
-                    <input
-                        id={FIELD_ID('customer', 'email')}
-                        type="email"
-                        name="email"
-                        value={formData.email}
-                        onChange={handleChange}
-                        onBlur={handleBlur}
-                        disabled={submitting}
-                        autoComplete="email"
-                        aria-describedby={fieldError('email') ? FIELD_ID('customer', 'email-error') : undefined}
-                    />
-                    {touched.email && errors.email && (
-                        <span id={FIELD_ID('customer', 'email-error')} className="admin-field-error">{errors.email}</span>
-                    )}
-                </div>
-
-                <div className="admin-field">
-                    <label htmlFor={FIELD_ID('customer', 'alternatePhone')}><span>Alternate phone</span></label>
-                    <input
-                        id={FIELD_ID('customer', 'alternatePhone')}
-                        type="tel"
-                        name="alternatePhone"
-                        value={formData.alternatePhone}
-                        onChange={handleChange}
-                        onBlur={handleBlur}
-                        disabled={submitting}
-                        aria-describedby={fieldError('alternatePhone') ? FIELD_ID('customer', 'alternatePhone-error') : undefined}
-                    />
-                    {touched.alternatePhone && errors.alternatePhone && (
-                        <span id={FIELD_ID('customer', 'alternatePhone-error')} className="admin-field-error">{errors.alternatePhone}</span>
-                    )}
-                </div>
-
-                <div className="admin-field">
-                    <label><span>Status</span>
-                        <input
-                            type="checkbox"
-                            role="switch"
-                            aria-checked={formData.status === 'active'}
-                            checked={formData.status === 'active'}
-                            onChange={handleToggleStatus}
-                            disabled={submitting}
-                        />
-                        <span style={{ marginLeft: 8 }}>{formData.status === 'active' ? 'Active' : 'Inactive'}</span>
-                    </label>
-                </div>
-
-                {!isEditing && (
-                    <>
+            <div className="admin-form-section-grid admin-customer-form-grid">
+                <section className="admin-form-section admin-form-section--wide" aria-labelledby="customer-section-basic">
+                    <div className="admin-form-section-head">
+                        <span className="admin-form-section-index" aria-hidden="true">1</span>
+                        <h3 id="customer-section-basic">Basic details</h3>
+                    </div>
+                    <div className="admin-form-section-grid">
                         <div className="admin-field admin-field-wide">
-                            <label>
-                                <span>
-                                    <input
-                                        type="checkbox"
-                                        name="sendInviteLater"
-                                        checked={formData.sendInviteLater}
-                                        onChange={handleSendInviteToggle}
-                                        disabled={submitting}
-                                        style={{ marginRight: '8px', verticalAlign: 'middle' }}
-                                    />
-                                    Customer will set a password later
-                                </span>
-                            </label>
+                            <label htmlFor={FIELD_ID('customer', 'fullName')}><span>Full Name *</span></label>
+                            <input
+                                id={FIELD_ID('customer', 'fullName')}
+                                type="text"
+                                name="fullName"
+                                value={formData.fullName}
+                                onChange={handleChange}
+                                onBlur={handleBlur}
+                                disabled={submitting}
+                                autoComplete="name"
+                                aria-describedby={fieldError('fullName') ? FIELD_ID('customer', 'fullName-error') : undefined}
+                            />
+                            {touched.fullName && errors.fullName && (
+                                <span id={FIELD_ID('customer', 'fullName-error')} className="admin-field-error">{errors.fullName}</span>
+                            )}
                         </div>
-                        {!formData.sendInviteLater && (
+
+                        <div className="admin-field">
+                            <label htmlFor={FIELD_ID('customer', 'phone')}><span>Phone *</span></label>
+                            <input
+                                id={FIELD_ID('customer', 'phone')}
+                                type="tel"
+                                name="phone"
+                                value={formData.phone}
+                                onChange={handleChange}
+                                onBlur={handleBlur}
+                                disabled={submitting}
+                                autoComplete="tel"
+                                placeholder="+91 98765 43210"
+                                aria-describedby={fieldError('phone') ? FIELD_ID('customer', 'phone-error') : undefined}
+                            />
+                            {touched.phone && errors.phone && (
+                                <span id={FIELD_ID('customer', 'phone-error')} className="admin-field-error">{errors.phone}</span>
+                            )}
+                        </div>
+
+                        <div className="admin-field">
+                            <label htmlFor={FIELD_ID('customer', 'email')}><span>Email (optional)</span></label>
+                            <input
+                                id={FIELD_ID('customer', 'email')}
+                                type="email"
+                                name="email"
+                                value={formData.email}
+                                onChange={handleChange}
+                                onBlur={handleBlur}
+                                disabled={submitting}
+                                autoComplete="email"
+                                aria-describedby={fieldError('email') ? FIELD_ID('customer', 'email-error') : undefined}
+                            />
+                            {touched.email && errors.email && (
+                                <span id={FIELD_ID('customer', 'email-error')} className="admin-field-error">{errors.email}</span>
+                            )}
+                        </div>
+
+                        <div className="admin-field">
+                            <label htmlFor={FIELD_ID('customer', 'alternatePhone')}><span>Alternate phone</span></label>
+                            <input
+                                id={FIELD_ID('customer', 'alternatePhone')}
+                                type="tel"
+                                name="alternatePhone"
+                                value={formData.alternatePhone}
+                                onChange={handleChange}
+                                onBlur={handleBlur}
+                                disabled={submitting}
+                                aria-describedby={fieldError('alternatePhone') ? FIELD_ID('customer', 'alternatePhone-error') : undefined}
+                            />
+                            {touched.alternatePhone && errors.alternatePhone && (
+                                <span id={FIELD_ID('customer', 'alternatePhone-error')} className="admin-field-error">{errors.alternatePhone}</span>
+                            )}
+                        </div>
+
+                        <label className="admin-field admin-switch-field">
+                            <span className="admin-switch-field__label">Status</span>
+                            <span className="admin-switch-row">
+                                <input
+                                    type="checkbox"
+                                    role="switch"
+                                    aria-checked={formData.status === 'active'}
+                                    checked={formData.status === 'active'}
+                                    onChange={handleToggleStatus}
+                                    disabled={submitting}
+                                />
+                                <span>{formData.status === 'active' ? 'Active' : 'Inactive'}</span>
+                            </span>
+                        </label>
+
+                        {!isEditing && (
                             <>
-                                <div className="admin-field">
-                                    <label htmlFor={FIELD_ID('customer', 'password')}><span>Password *</span></label>
-                                    <input
-                                        id={FIELD_ID('customer', 'password')}
-                                        type="password"
-                                        name="password"
-                                        value={formData.password}
-                                        onChange={handleChange}
-                                        onBlur={handleBlur}
-                                                        disabled={submitting}
-                                        autoComplete="new-password"
-                                        aria-describedby={fieldError('password') ? FIELD_ID('customer', 'password-error') : undefined}
-                                    />
-                                    {touched.password && errors.password && (
-                                        <span id={FIELD_ID('customer', 'password-error')} className="admin-field-error">{errors.password}</span>
-                                    )}
-                                </div>
-                                <div className="admin-field">
-                                    <label htmlFor={FIELD_ID('customer', 'confirmPassword')}><span>Confirm Password *</span></label>
-                                    <input
-                                        id={FIELD_ID('customer', 'confirmPassword')}
-                                        type="password"
-                                        name="confirmPassword"
-                                        value={formData.confirmPassword}
-                                        onChange={handleChange}
-                                        onBlur={handleBlur}
-                                                        disabled={submitting}
-                                        autoComplete="new-password"
-                                        aria-describedby={fieldError('confirmPassword') ? FIELD_ID('customer', 'confirmPassword-error') : undefined}
-                                    />
-                                    {touched.confirmPassword && errors.confirmPassword && (
-                                        <span id={FIELD_ID('customer', 'confirmPassword-error')} className="admin-field-error">{errors.confirmPassword}</span>
-                                    )}
-                                </div>
+                                <label className="admin-field admin-field-wide admin-checkbox-field">
+                                    <span>
+                                        <input
+                                            type="checkbox"
+                                            name="sendInviteLater"
+                                            checked={formData.sendInviteLater}
+                                            onChange={handleSendInviteToggle}
+                                            disabled={submitting}
+                                        />
+                                        Customer will set a password later
+                                    </span>
+                                </label>
+                                {!formData.sendInviteLater && (
+                                    <>
+                                        <div className="admin-field">
+                                            <label htmlFor={FIELD_ID('customer', 'password')}><span>Password *</span></label>
+                                            <input
+                                                id={FIELD_ID('customer', 'password')}
+                                                type="password"
+                                                name="password"
+                                                value={formData.password}
+                                                onChange={handleChange}
+                                                onBlur={handleBlur}
+                                                disabled={submitting}
+                                                autoComplete="new-password"
+                                                aria-describedby={fieldError('password') ? FIELD_ID('customer', 'password-error') : undefined}
+                                            />
+                                            {touched.password && errors.password && (
+                                                <span id={FIELD_ID('customer', 'password-error')} className="admin-field-error">{errors.password}</span>
+                                            )}
+                                        </div>
+                                        <div className="admin-field">
+                                            <label htmlFor={FIELD_ID('customer', 'confirmPassword')}><span>Confirm Password *</span></label>
+                                            <input
+                                                id={FIELD_ID('customer', 'confirmPassword')}
+                                                type="password"
+                                                name="confirmPassword"
+                                                value={formData.confirmPassword}
+                                                onChange={handleChange}
+                                                onBlur={handleBlur}
+                                                disabled={submitting}
+                                                autoComplete="new-password"
+                                                aria-describedby={fieldError('confirmPassword') ? FIELD_ID('customer', 'confirmPassword-error') : undefined}
+                                            />
+                                            {touched.confirmPassword && errors.confirmPassword && (
+                                                <span id={FIELD_ID('customer', 'confirmPassword-error')} className="admin-field-error">{errors.confirmPassword}</span>
+                                            )}
+                                        </div>
+                                    </>
+                                )}
                             </>
                         )}
-                    </>
-                )}
+                    </div>
+                </section>
 
-                <fieldset className="admin-field admin-field-wide">
-                    <legend>Billing address (optional)</legend>
-                    <div className="admin-form-grid">
+                <section className="admin-form-section admin-form-section--wide" aria-labelledby="customer-section-billing">
+                    <div className="admin-form-section-head">
+                        <span className="admin-form-section-index" aria-hidden="true">2</span>
+                        <h3 id="customer-section-billing">Billing address</h3>
+                        <span className="admin-field-hint">Optional</span>
+                    </div>
+                    <div className="admin-form-section-grid">
                         {ADDRESS_FIELDS.map(([field, label]) => (
                             <label key={field} htmlFor={FIELD_ID('billing', field)}>
                                 <span>{label}{['line1', 'city', 'state', 'postalCode'].includes(field) ? ' *' : ''}</span>
@@ -458,24 +465,23 @@ const CustomerForm = React.forwardRef(function CustomerForm({
                     {touched.billingAddress && errors.billingAddress && (
                         <span className="admin-field-error">{errors.billingAddress}</span>
                     )}
-                </fieldset>
+                </section>
 
-                <label className="admin-field admin-field-wide">
-                    <span>
-                        <input
-                            type="checkbox"
-                            checked={sameAsBilling}
-                            onChange={event => setSameAsBilling(event.target.checked)}
-                            disabled={submitting}
-                            style={{ marginRight: '8px', verticalAlign: 'middle' }}
-                        />
-                        Shipping address same as billing
-                    </span>
-                </label>
-
-                <fieldset className={`admin-field admin-field-wide${sameAsBilling ? ' admin-field--hidden' : ''}`}>
-                    <legend>Shipping address (optional)</legend>
-                    <div className="admin-form-grid">
+                <section className="admin-form-section admin-form-section--wide" aria-labelledby="customer-section-shipping">
+                    <div className="admin-form-section-head">
+                        <span className="admin-form-section-index" aria-hidden="true">3</span>
+                        <h3 id="customer-section-shipping">Shipping address</h3>
+                        <label className="admin-checkbox-inline admin-form-section-head__toggle">
+                            <input
+                                type="checkbox"
+                                checked={sameAsBilling}
+                                onChange={event => setSameAsBilling(event.target.checked)}
+                                disabled={submitting}
+                            />
+                            Same as billing
+                        </label>
+                    </div>
+                    <div className="admin-form-section-grid">
                         {ADDRESS_FIELDS.map(([field, label]) => (
                             <label key={field} htmlFor={FIELD_ID('shipping', field)}>
                                 <span>{label}{['line1', 'city', 'state', 'postalCode'].includes(field) ? ' *' : ''}</span>
@@ -493,20 +499,27 @@ const CustomerForm = React.forwardRef(function CustomerForm({
                     {!sameAsBilling && touched.shippingAddress && errors.shippingAddress && (
                         <span className="admin-field-error">{errors.shippingAddress}</span>
                     )}
-                </fieldset>
+                </section>
 
-                <div className="admin-field admin-field-wide">
-                    <label htmlFor={FIELD_ID('customer', 'notes')}><span>Customer notes</span></label>
-                    <textarea
-                        id={FIELD_ID('customer', 'notes')}
-                        name="notes"
-                        value={formData.notes}
-                        onChange={handleChange}
-                        disabled={submitting}
-                        rows={3}
-                        maxLength={2000}
-                    />
-                </div>
+                <section className="admin-form-section admin-form-section--wide" aria-labelledby="customer-section-notes">
+                    <div className="admin-form-section-head">
+                        <span className="admin-form-section-index" aria-hidden="true">4</span>
+                        <h3 id="customer-section-notes">Notes</h3>
+                        <span className="admin-field-hint">Visible to the team only</span>
+                    </div>
+                    <div className="admin-field">
+                        <label htmlFor={FIELD_ID('customer', 'notes')}><span>Customer notes</span></label>
+                        <textarea
+                            id={FIELD_ID('customer', 'notes')}
+                            name="notes"
+                            value={formData.notes}
+                            onChange={handleChange}
+                            disabled={submitting}
+                            rows={3}
+                            maxLength={2000}
+                        />
+                    </div>
+                </section>
             </div>
         </form>
     );

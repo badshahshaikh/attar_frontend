@@ -61,6 +61,7 @@ export default function Customers() {
 
     const load = useCallback(async () => {
         const requestId = ++listRequestId.current;
+        setError('');
         try {
             const result = await fetchCustomers({
                 page,
@@ -187,6 +188,7 @@ export default function Customers() {
 
     const emptyTitle = filtersActive ? 'No customers match your filters' : 'No customers found';
     const emptyMessage = filtersActive ? 'Clear filters or try another search.' : 'Try another search or filter.';
+    const totalCustomers = pagination.totalCustomers ?? customers.length;
     const toolbar = (
         <div className="admin-toolbar">
             <label className="admin-field">
@@ -203,6 +205,11 @@ export default function Customers() {
                 </button>
             )}
         </div>
+    );
+    const toolbarEnd = (
+        <span className="admin-toolbar-count" role="status" aria-live="polite">
+            {totalCustomers} {totalCustomers === 1 ? 'customer' : 'customers'}
+        </span>
     );
 
     if (isMobile) {
@@ -283,6 +290,7 @@ export default function Customers() {
                 {formCustomer && (
                     <Modal
                         isOpen
+                        size="wide"
                         title={formCustomer.id ? 'Edit Customer' : 'Add Customer'}
                         onClose={() => setFormCustomer(null)}
                         submitting={saving}
@@ -335,7 +343,7 @@ export default function Customers() {
                     emptyMessage={emptyMessage}
                 searchValue={search}
                 searchLabel="Search customers"
-                searchPlaceholder="Search by name, email or phone..."
+                searchPlaceholder="Search by name, phone or email"
                 onSearchChange={(nextSearch) => {
                     prepareListChange();
                     setPage(1);
@@ -356,6 +364,7 @@ export default function Customers() {
                     totalPages: pagination.totalPages,
                 }}
                 pageSizeOptions={[10, 25, 50]}
+                paginationItemLabel="customers"
                 onPageChange={(nextPage) => {
                     prepareListChange();
                     setPage(nextPage);
@@ -366,11 +375,13 @@ export default function Customers() {
                     setPageSize(nextPageSize);
                 }}
                 toolbar={toolbar}
+                toolbarEnd={toolbarEnd}
             />
 
             {formCustomer && (
                 <Modal
                     isOpen
+                    size="wide"
                     title={formCustomer.id ? 'Edit Customer' : 'Add Customer'}
                     onClose={() => setFormCustomer(null)}
                     submitting={saving}

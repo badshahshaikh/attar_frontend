@@ -169,7 +169,7 @@ describe('DataTable', () => {
         expect(onSearchChange).toHaveBeenCalledWith('alex', ['name']);
         act(() => { vi.advanceTimersByTime(600); });
         expect(onSearchChange).toHaveBeenCalledTimes(1);
-        fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
         act(() => { vi.advanceTimersByTime(300); });
         expect(onSearchChange).toHaveBeenLastCalledWith('', ['name']);
 
@@ -197,10 +197,35 @@ describe('DataTable', () => {
         expect(nameHeader).toHaveAttribute('aria-sort', 'ascending');
         fireEvent.click(screen.getByRole('button', { name: /Name/ }));
         expect(onSortChange).toHaveBeenCalledWith({ key: 'name', direction: 'desc' });
-        expect(screen.getByText('25 records · Page 2 of 3')).toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'First' }));
+        expect(screen.getByText('Showing 11-20 of 25 records')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Go to first page' }));
         expect(onPageChange).toHaveBeenCalledWith(1);
         fireEvent.change(screen.getByLabelText('Rows per page'), { target: { value: '25' } });
         expect(onPageSizeChange).toHaveBeenCalledWith(25);
+    });
+
+    it('closes the columns popover on Escape and outside click', () => {
+        render(
+            <DataTable
+                columns={columns}
+                rows={rows}
+                allowColumnVisibility
+                toolbarEnd={<span>Result count</span>}
+            />
+        );
+
+        expect(screen.getByText('Result count')).toBeInTheDocument();
+
+        const trigger = screen.getByRole('button', { name: 'Columns' });
+        fireEvent.click(trigger);
+        expect(screen.getByRole('group', { name: 'Toggle columns' })).toBeInTheDocument();
+
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(screen.queryByRole('group', { name: 'Toggle columns' })).not.toBeInTheDocument();
+
+        fireEvent.click(trigger);
+        expect(screen.getByRole('group', { name: 'Toggle columns' })).toBeInTheDocument();
+        fireEvent.mouseDown(document.body);
+        expect(screen.queryByRole('group', { name: 'Toggle columns' })).not.toBeInTheDocument();
     });
 });

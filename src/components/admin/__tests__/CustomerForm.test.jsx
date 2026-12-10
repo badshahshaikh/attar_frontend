@@ -291,20 +291,20 @@ describe('CustomerForm — validation', () => {
         it('defaults shipping to billing and disables shipping fields', () => {
             renderForm();
 
-            expect(screen.getByRole('checkbox', { name: /Shipping address same as billing/ })).toBeChecked();
+            expect(screen.getByRole('checkbox', { name: /Same as billing/ })).toBeChecked();
             expect(screen.getByLabelText('Shipping street address')).toBeDisabled();
         });
 
         it('mirrors billing into shipping when "same as billing" is on', async () => {
             renderForm();
 
-            expect(screen.getByRole('checkbox', { name: /Shipping address same as billing/ })).toBeChecked();
+            expect(screen.getByRole('checkbox', { name: /Same as billing/ })).toBeChecked();
             expect(screen.getByLabelText('Shipping street address')).toBeDisabled();
 
-            fireEvent.click(screen.getByRole('checkbox', { name: /Shipping address same as billing/ }));
+            fireEvent.click(screen.getByRole('checkbox', { name: /Same as billing/ }));
             expect(screen.getByLabelText('Shipping street address')).not.toBeDisabled();
 
-            fireEvent.click(screen.getByRole('checkbox', { name: /Shipping address same as billing/ }));
+            fireEvent.click(screen.getByRole('checkbox', { name: /Same as billing/ }));
             expect(screen.getByLabelText('Shipping street address')).toBeDisabled();
         });
     });

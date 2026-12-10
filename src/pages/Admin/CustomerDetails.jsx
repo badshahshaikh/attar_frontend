@@ -123,7 +123,7 @@ export default function CustomerDetails() {
     if (notFound) {
         return (
             <section className="admin-page customer-not-found">
-                <PageHeader eyebrow="Customers" title="Customer not found" />
+                <PageHeader eyebrow="Customers" title="Customer details" />
                 <div className="admin-state" role="alert" aria-live="assertive">
                     <h2>Customer not found</h2>
                     <p>Customer <strong>{id}</strong> no longer exists.</p>
@@ -135,7 +135,7 @@ export default function CustomerDetails() {
         );
     }
 
-    if (loading) {
+    if (loading || (!customer && !error)) {
         return (
             <section className="admin-page customer-loading">
                 <PageHeader eyebrow="Customers" title="Loading customer…" />
@@ -189,6 +189,7 @@ export default function CustomerDetails() {
             {formCustomer && (
                 <Modal
                     isOpen
+                    size="wide"
                     title="Edit Customer"
                     onClose={() => setFormCustomer(null)}
                     submitting={saving}
@@ -208,7 +209,7 @@ export default function CustomerDetails() {
             )}
 
             <div className="customer-avatar">{initials(customer.fullName)}</div>
-            <h1 className="customer-name">{customer.fullName}</h1>
+            <p className="customer-name">{customer.fullName}</p>
             <div className="customer-meta">
                 <span className="customer-id">Customer #{customer.id}</span>
                 <StatusBadge status={customer.status} />

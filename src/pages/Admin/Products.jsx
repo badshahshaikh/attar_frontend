@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PageHeader from '../../components/admin/PageHeader';
 import DataTable from '../../components/admin/DataTable/DataTable';
+import Pagination from '../../components/admin/Pagination/Pagination';
 import { deleteProduct, deleteProducts, fetchProducts } from '../../services/productService';
 import { isProductAvailable } from '../../utils/stock';
 
@@ -306,11 +307,14 @@ export default function Products() {
                     </>
                 )}
                 pagination={(
-                    <div className="admin-pagination">
-                        <button className="btn btn-outline btn-small" disabled={!pagination.hasPreviousPage || loading} onClick={() => setPage(value => value - 1)}>Previous</button>
-                        <span>Page {pagination.page || page} of {pagination.totalPages || 1}</span>
-                        <button className="btn btn-outline btn-small" disabled={!pagination.hasNextPage || loading} onClick={() => setPage(value => value + 1)}>Next</button>
-                    </div>
+                    <Pagination
+                        page={pagination.page || page}
+                        pageSize={10}
+                        total={pagination.totalProducts ?? data.products.length}
+                        onPageChange={(nextPage) => setPage(nextPage)}
+                        loading={loading}
+                        itemLabel="products"
+                    />
                 )}
             />
 

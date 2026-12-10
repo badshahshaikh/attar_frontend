@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Search, X } from 'lucide-react';
+import Pagination from '../Pagination/Pagination';
 
 const getRowKey = (row, rowKey, index) => {
     if (typeof rowKey === 'function') return rowKey(row);
@@ -36,7 +38,9 @@ export default function DataTable({
     emptyTitle = 'No records found',
     emptyMessage = 'Try adjusting your search or filters.',
     toolbar = null,
+    toolbarEnd = null,
     pagination = null,
+    paginationItemLabel = 'records',
     onRowClick,
     rowActions,
     // Optional: (row, index, { key, isSelected }) => ReactNode.
@@ -90,6 +94,30 @@ export default function DataTable({
         }, Math.max(0, searchDebounceMs));
         return () => clearTimeout(timeout);
     }, [columns, onSearchChange, searchDebounceMs, searchDraft, searchValue]);
+
+    const [columnsOpen, setColumnsOpen] = useState(false);
+    const columnsRef = useRef(null);
+    const columnsButtonRef = useRef(null);
+
+    useEffect(() => {
+        if (!columnsOpen) return undefined;
+        const handlePointerDown = (event) => {
+            if (columnsRef.current && !columnsRef.current.contains(event.target)) {
+                setColumnsOpen(false);
+            }
+        };
+        const handleKeyDown = (event) => {
+            if (event.key !== 'Escape') return;
+            setColumnsOpen(false);
+            columnsButtonRef.current?.focus();
+        };
+        document.addEventListener('mousedown', handlePointerDown);
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('mousedown', handlePointerDown);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [columnsOpen]);
 
     const selectableIds = selectable ? rows.map((row, index) => getRowKey(row, rowKey, index)) : [];
     const selectedSet = selectedKeys instanceof Set ? selectedKeys : new Set(selectedKeys || []);
@@ -198,30 +226,17 @@ export default function DataTable({
         const totalPages = Math.max(1, Number(paginationState.totalPages) || Math.ceil(totalRecords / pageSize));
         const availablePageSizes = [...new Set([...pageSizeOptions, pageSize])];
         return (
-            <div className="admin-data-table-pagination admin-data-table-pagination--controls">
-                {typeof onPageSizeChange === 'function' && (
-                    <label className="admin-data-table-page-size">
-                        <span>Rows per page</span>
-                        <select
-                            value={pageSize}
-                            disabled={loading}
-                            onChange={(event) => onPageSizeChange(Number(event.target.value))}
-                        >
-                            {availablePageSizes.map((option) => (
-                                <option key={option} value={option}>{option}</option>
-                            ))}
-                        </select>
-                    </label>
-                )}
-                <span aria-live="polite">
-                    {totalRecords} records · Page {currentPage} of {totalPages}
-                </span>
-                <div className="admin-data-table-page-buttons">
-                    <button type="button" className="btn btn-outline btn-small" disabled={loading || !onPageChange || currentPage <= 1} onClick={() => onPageChange?.(1)}>First</button>
-                    <button type="button" className="btn btn-outline btn-small" disabled={loading || !onPageChange || currentPage <= 1} onClick={() => onPageChange?.(currentPage - 1)}>Previous</button>
-                    <button type="button" className="btn btn-outline btn-small" disabled={loading || !onPageChange || currentPage >= totalPages} onClick={() => onPageChange?.(currentPage + 1)}>Next</button>
-                    <button type="button" className="btn btn-outline btn-small" disabled={loading || !onPageChange || currentPage >= totalPages} onClick={() => onPageChange?.(totalPages)}>Last</button>
-                </div>
+            <div className="admin-data-table-pagination">
+                <Pagination
+                    page={currentPage}
+                    pageSize={pageSize}
+                    total={totalRecords}
+                    onPageChange={onPageChange}
+                    onPageSizeChange={onPageSizeChange}
+                    pageSizeOptions={availablePageSizes}
+                    loading={loading}
+                    itemLabel={paginationItemLabel}
+                />
             </div>
         );
     };
@@ -245,12 +260,13 @@ export default function DataTable({
 
     return (
         <div className="admin-data-table">
-            {(toolbar || typeof onSearchChange === 'function' || allowColumnVisibility) ? (
+            {(toolbar || toolbarEnd || typeof onSearchChange === 'function' || allowColumnVisibility) ? (
                 <div className="admin-data-table-toolbar">
                     {typeof onSearchChange === 'function' && (
                         <div className="admin-data-table-search">
                             <label htmlFor={`${ariaLabel.replace(/\s+/g, '-').toLowerCase()}-search`}>{searchLabel}</label>
                             <div>
+                                <span className="admin-search-icon" aria-hidden="true"><Search size={16} /></span>
                                 <input
                                     id={`${ariaLabel.replace(/\s+/g, '-').toLowerCase()}-search`}
                                     type="search"
@@ -259,8 +275,13 @@ export default function DataTable({
                                     onChange={(event) => setSearchDraft(event.target.value)}
                                 />
                                 {searchDraft && (
-                                    <button type="button" className="btn btn-outline btn-small" onClick={() => setSearchDraft('')}>
-                                        Clear
+                                    <button
+                                        type="button"
+                                        className="admin-search-clear"
+                                        aria-label="Clear search"
+                                        onClick={() => setSearchDraft('')}
+                                    >
+                                        <X size={16} aria-hidden="true" />
                                     </button>
                                 )}
                             </div>
@@ -268,27 +289,38 @@ export default function DataTable({
                     )}
                     {toolbar}
                     {allowColumnVisibility && (
-                        <details className="admin-data-table-columns">
-                            <summary>Columns</summary>
-                            <div>
-                                {columns.map((column) => {
-                                    const checked = columnVisibility?.[column.key]
-                                        ?? localColumnVisibility[column.key]
-                                        ?? column.visible !== false;
-                                    return (
-                                        <label key={column.key}>
-                                            <input
-                                                type="checkbox"
-                                                checked={checked}
-                                                onChange={(event) => toggleColumn(column, event.target.checked)}
-                                            />
-                                            {column.header}
-                                        </label>
-                                    );
-                                })}
-                            </div>
-                        </details>
+                        <div className="admin-data-table-columns" ref={columnsRef}>
+                            <button
+                                ref={columnsButtonRef}
+                                type="button"
+                                aria-expanded={columnsOpen}
+                                aria-haspopup="true"
+                                onClick={() => setColumnsOpen((open) => !open)}
+                            >
+                                Columns
+                            </button>
+                            {columnsOpen && (
+                                <div className="admin-data-table-columns-panel" role="group" aria-label="Toggle columns">
+                                    {columns.map((column) => {
+                                        const checked = columnVisibility?.[column.key]
+                                            ?? localColumnVisibility[column.key]
+                                            ?? column.visible !== false;
+                                        return (
+                                            <label key={column.key}>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={checked}
+                                                    onChange={(event) => toggleColumn(column, event.target.checked)}
+                                                />
+                                                {column.header}
+                                            </label>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
                     )}
+                    {toolbarEnd}
                 </div>
             ) : null}
 

@@ -12,11 +12,11 @@ import { fetchOrders } from '../../services/adminOrderService';
 import '../../styles/admin/pages/returns.css';
 
 import DataTable from '../../components/admin/DataTable/DataTable';
+import Pagination from '../../components/admin/Pagination/Pagination';
 import { statusLabel } from './returnsConstants';
 import { formatMoney, formatDate, lineTotalSum } from './returnsFormat';
 import ReturnsListHeader from './components/ReturnsListHeader';
 import ReturnsToolbar from './components/ReturnsToolbar';
-import ReturnsPagination from './components/ReturnsPagination';
 import ReturnStatusBadge from './components/ReturnStatusBadge';
 import ReturnDetailsModal from './components/ReturnDetailsModal';
 import CreateReturnModal from './components/CreateReturnModal';
@@ -557,14 +557,16 @@ export default function Returns() {
                         }}
                     />
                 )}
-                pagination={pagination.totalPages > 1 ? (
-                    <ReturnsPagination
-                        pagination={pagination}
-                        page={page}
+                pagination={(
+                    <Pagination
+                        page={pagination.page || page}
+                        pageSize={pagination.limit || 10}
+                        total={totalReturns}
+                        onPageChange={(nextPage) => setPage(nextPage)}
                         loading={loading}
-                        setPage={setPage}
+                        itemLabel="returns"
                     />
-                ) : null}
+                )}
             />
 
             {selectedReturn && (

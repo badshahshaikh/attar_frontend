@@ -134,12 +134,12 @@ describe('admin customer management', () => {
     it('shows a no-results state with Clear filters when filters are active', async () => {
         await renderApp(['/admin/customers'], defaultList, false);
 
+        fetchCustomers.mockResolvedValueOnce({ customers: [], pagination: { totalCustomers: 0, page: 1, totalPages: 0 } });
         fireEvent.change(screen.getByRole('searchbox', { name: /Search customers/ }), { target: { value: 'zzz' } });
         await waitFor(() => expect(fetchCustomers).toHaveBeenCalledWith(expect.objectContaining({ search: 'zzz' })));
-        fetchCustomers.mockResolvedValueOnce({ customers: [], pagination: { totalCustomers: 0, page: 1, totalPages: 0 } });
         await waitFor(() => expect(screen.getByRole('heading', { name: 'No customers match your filters' })).toBeInTheDocument());
 
-        fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+        fireEvent.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]);
         await waitFor(() => expect(fetchCustomers).toHaveBeenCalledWith(expect.objectContaining({ search: '' })));
     });
 
@@ -149,6 +149,7 @@ describe('admin customer management', () => {
         renderRoutes(['/admin/customers']);
 
         expect(screen.getByRole('table', { name: 'Customers' })).toHaveAttribute('aria-busy', 'true');
+        await waitFor(() => expect(fetchCustomers).toHaveBeenCalledTimes(1));
 
         act(() => resolveCustomers({ customers: [baseCustomer], pagination: { totalCustomers: 1, page: 1, totalPages: 1 } }));
         fetchCustomers.mockResolvedValue({ customers: [baseCustomer], pagination: { totalCustomers: 1, page: 1, totalPages: 1 } });
@@ -170,7 +171,7 @@ describe('admin customer management', () => {
         Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 390 });
         await renderApp();
 
-        expect(screen.getByRole('table', { name: 'Customers' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('table', { name: 'Customers' })).not.toBeInTheDocument();
         expect(screen.getByText('ZZ Test Customer')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'View' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
