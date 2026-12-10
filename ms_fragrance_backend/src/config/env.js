@@ -13,7 +13,61 @@ const isProduction = environment === 'production';
 const isVercel = Boolean(process.env.VERCEL);
 
 function normalizeOrigin(origin) {
-    return String(origin || '').trim().replace(/\/+$/, '');
+    const raw = String(origin || '').trim().toLowerCase().replace(/\/+$/, '');
+    if (!raw) return '';
+
+    try {
+        const parsed = new URL(raw);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return raw;
+        const isDefaultPort =
+            (parsed.protocol === 'https:' && parsed.port === '443') ||
+            (parsed.protocol === 'http:' && parsed.port === '80');
+        const port = parsed.port && !isDefaultPort ? `:${parsed.port}` : '';
+        return `${parsed.protocol}//${parsed.hostname}${port}`;
+    } catch {
+        return raw;
+    }
+}
+
+function escapeRegExpChar(char) {
+    return /[.*+?^${}()|[\]\\]/.test(char) ? `\\${char}` : char;
+}
+
+function compileCorsOriginPattern(entry) {
+    const fail = (reason) => {
+        throw new Error(`Invalid CORS_ALLOWED_ORIGIN_PATTERNS entry "${entry}": ${reason}`);
+    };
+    const raw = String(entry || '').trim().toLowerCase().replace(/\/+$/, '');
+
+    if (!raw.startsWith('https://')) fail('must use https:// (http patterns are not allowed)');
+    const host = raw.slice('https://'.length);
+    if (!host || /[\s/:@?#[\]]/.test(host)) {
+        fail('must be a hostname only (no path, port, credentials or query)');
+    }
+    if (!/^[a-z0-9.*-]+$/.test(host)) fail('contains invalid characters');
+
+    const starCount = host.split('*').length - 1;
+    if (starCount !== 1) fail('must contain exactly one "*" wildcard for a single DNS label');
+
+    const labels = host.split('.');
+    if (!labels[0].includes('*')) fail('wildcard must be in the first DNS label');
+    if (labels.length < 3) fail('must contain a team suffix after the wildcard (too broad)');
+
+    const suffixAfterStar = host.slice(host.indexOf('*') + 1);
+    if (!suffixAfterStar.includes('.')) fail('must contain a suffix after "*" (no team suffix)');
+    const firstLabelSuffix = suffixAfterStar.split('.')[0];
+    const hasTeamSuffixInFirstLabel = /[a-z0-9]/.test(firstLabelSuffix);
+    if (!hasTeamSuffixInFirstLabel && labels.length < 4) {
+        fail('must contain a team suffix after "*" (bare "*.<domain>" patterns are not allowed)');
+    }
+
+    const source = `^https://${host.split('').map((char) => (char === '*' ? '[a-z0-9-]+' : escapeRegExpChar(char))).join('')}$`;
+    return new RegExp(source);
+}
+
+function parseCorsOriginPatterns(value) {
+    const entries = String(value || '').split(',').map((entry) => entry.trim()).filter(Boolean);
+    return Object.freeze(entries.map((entry) => compileCorsOriginPattern(entry)));
 }
 
 function parseInteger(value, fallback, { min = 0 } = {}) {
@@ -34,12 +88,19 @@ const developmentOrigins = [
 ];
 
 const configuredOrigins = [
-    ...(isProduction ? ['https://attar-frontend-tau.vercel.app'] : developmentOrigins),
+    ...(isProduction
+        ? [
+            'https://attar-frontend-tau.vercel.app',
+            'https://msfragrance.in',
+            'https://www.msfragrance.in',
+        ]
+        : developmentOrigins),
     ...(process.env.CORS_ORIGINS || '').split(','),
     process.env.FRONTEND_URL,
 ];
 
 const allowedOrigins = [...new Set(configuredOrigins.map(normalizeOrigin).filter(Boolean))];
+const allowedOriginPatterns = parseCorsOriginPatterns(process.env.CORS_ALLOWED_ORIGIN_PATTERNS || '');
 
 const config = Object.freeze({
     environment,
@@ -61,7 +122,7 @@ const config = Object.freeze({
         // 0 disables caching. Serverless instances each keep their own cache.
         cacheTtlSeconds: parseInteger(process.env.ANALYTICS_CACHE_TTL_SECONDS, 60),
     }),
-    cors: Object.freeze({ allowedOrigins }),
+    cors: Object.freeze({ allowedOrigins, allowedOriginPatterns }),
     auth: Object.freeze({
         jwtSecret: process.env.JWT_SECRET,
         jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
@@ -101,4 +162,4 @@ const config = Object.freeze({
     }),
 });
 
-export { config, normalizeOrigin };
+export { config, normalizeOrigin, compileCorsOriginPattern, parseCorsOriginPatterns };
