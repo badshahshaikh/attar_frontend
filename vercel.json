@@ -195,11 +195,6 @@
       "statusCode": 301
     },
     {
-      "source": "/product/74",
-      "destination": "/product/mukhallat-jahara-74",
-      "statusCode": 301
-    },
-    {
       "source": "/product/89",
       "destination": "/product/blue-oud-89",
       "statusCode": 301
@@ -217,6 +212,11 @@
     {
       "source": "/product/144",
       "destination": "/product/musk-tahara-144",
+      "statusCode": 301
+    },
+    {
+      "source": "/product/74",
+      "destination": "/product/mukhallat-jahara-74",
       "statusCode": 301
     },
     {
@@ -362,6 +362,11 @@
     {
       "source": "/product/124",
       "destination": "/product/shaikh-hamdan-124",
+      "statusCode": 301
+    },
+    {
+      "source": "/product/146",
+      "destination": "/product/jannat-ul-firdaus-146",
       "statusCode": 301
     }
   ]

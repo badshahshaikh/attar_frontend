@@ -58,6 +58,14 @@ import { logger } from '../../shared/logging/logger.js';
 // boolean SQL fragment (no leading WHERE/AND) so callers can AND it in.
 const QUALIFYING_ORDER_SQL = `payment_status = 'paid' AND status <> 'cancelled'`;
 
+// Alias-qualified variant for queries that JOIN other status-bearing tables
+// (users.status, products.status): bare `status` is ambiguous there.
+function qualifyingOrderSql(alias) {
+    return alias
+        ? `${alias}.payment_status = 'paid' AND ${alias}.status <> 'cancelled'`
+        : QUALIFYING_ORDER_SQL;
+}
+
 function toNumber(value) {
     if (value === null || value === undefined) return 0;
     const n = Number(value);
@@ -167,7 +175,7 @@ function createAnalyticsRepository({ query }) {
                         FROM public.order_items oi
                         JOIN public.orders o2 ON o2.id = oi.order_id
                         WHERE o2.created_at >= $1 AND o2.created_at < $2
-                          AND ${QUALIFYING_ORDER_SQL}
+                          AND ${qualifyingOrderSql('o2')}
                     ) AS items_sold,
                     (
                         SELECT COALESCE(SUM(amount), 0)::numeric
@@ -240,7 +248,7 @@ function createAnalyticsRepository({ query }) {
                         FROM public.order_items oi
                         JOIN public.orders o2 ON o2.id = oi.order_id
                         WHERE o2.created_at >= $1 AND o2.created_at < $2
-                          AND ${QUALIFYING_ORDER_SQL}
+                          AND ${qualifyingOrderSql('o2')}
                     ) AS items_sold
                 FROM public.orders
                 WHERE created_at >= $1 AND created_at < $2
@@ -463,7 +471,7 @@ function createAnalyticsRepository({ query }) {
                 JOIN public.users u ON u.id = o.user_id
                 WHERE o.created_at >= $1 AND o.created_at < $2
                   AND o.user_id IS NOT NULL
-                  AND ${QUALIFYING_ORDER_SQL}
+                  AND ${qualifyingOrderSql('o')}
                 GROUP BY o.user_id, u.full_name
                 ORDER BY orders DESC, revenue DESC, o.user_id ASC
                 LIMIT $3
@@ -501,7 +509,7 @@ function createAnalyticsRepository({ query }) {
                     FROM public.order_items oi
                     JOIN public.orders o ON o.id = oi.order_id
                     WHERE o.created_at >= $1 AND o.created_at < $2
-                      AND ${QUALIFYING_ORDER_SQL}
+                      AND ${qualifyingOrderSql('o')}
                     GROUP BY oi.product_id
                 )
                 SELECT
@@ -539,7 +547,7 @@ function createAnalyticsRepository({ query }) {
                 JOIN public.orders o ON o.id = oi.order_id
                 LEFT JOIN public.products p ON p.id = oi.product_id
                 WHERE o.created_at >= $1 AND o.created_at < $2
-                  AND ${QUALIFYING_ORDER_SQL}
+                  AND ${qualifyingOrderSql('o')}
                 GROUP BY 1
                 ORDER BY quantity DESC, revenue DESC, category ASC
             `;
@@ -623,4 +631,4 @@ function createAnalyticsRepository({ query }) {
     };
 }
 
-export { createAnalyticsRepository, QUALIFYING_ORDER_SQL };
+export { createAnalyticsRepository, QUALIFYING_ORDER_SQL, qualifyingOrderSql };

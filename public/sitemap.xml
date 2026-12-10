@@ -188,7 +188,7 @@
   </url>
   <url>
     <loc>https://msfragrance.in/product/oud-al-meraj-67</loc>
-    <lastmod>2026-12-03T00:50:20.644Z</lastmod>
+    <lastmod>2026-12-10T12:08:51.771Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -241,12 +241,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://msfragrance.in/product/mukhallat-jahara-74</loc>
-    <lastmod>2026-10-29T13:39:21.468Z</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://msfragrance.in/product/blue-oud-89</loc>
     <lastmod>2026-10-29T13:39:22.733Z</lastmod>
     <changefreq>weekly</changefreq>
@@ -267,6 +261,12 @@
   <url>
     <loc>https://msfragrance.in/product/musk-tahara-144</loc>
     <lastmod>2026-11-20T00:08:31.187Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://msfragrance.in/product/mukhallat-jahara-74</loc>
+    <lastmod>2026-12-10T11:43:36.228Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -441,6 +441,12 @@
   <url>
     <loc>https://msfragrance.in/product/shaikh-hamdan-124</loc>
     <lastmod>2026-10-29T13:39:25.602Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://msfragrance.in/product/jannat-ul-firdaus-146</loc>
+    <lastmod>2026-12-09T03:15:20.449Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>

@@ -33,6 +33,19 @@ test('top customers never selects password_hash and is limited by bind', async (
     assert.equal(values[2], 10);
 });
 
+test('joined queries qualify the qualifying-order status with the orders alias (no ambiguous status)', async () => {
+    const { repository, queries } = build();
+    await repository.getTopCustomers(FROM, TO, 10);
+    await repository.getCategorySales(FROM, TO);
+    await repository.getProductSales(FROM, TO, { limit: 10, order: 'desc' });
+    const qualified = /o\.payment_status = 'paid' AND o\.status <> 'cancelled'/;
+    const bare = /(?<![\w.])status <> 'cancelled'/;
+    for (const { sql } of queries) {
+        assert.ok(qualified.test(sql), 'orders alias qualifies payment_status/status');
+        assert.equal(bare.test(sql), false, 'no bare status reference in joined queries');
+    }
+});
+
 test('category sales uses products.category with an Uncategorized fallback', async () => {
     const { repository, queries } = build();
     await repository.getCategorySales(FROM, TO);
