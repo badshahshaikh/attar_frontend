@@ -154,6 +154,19 @@ test('manual order rejects unknown customers, variants, products and excessive d
     );
 });
 
+test('manual order rejects negative shipping and tax at the authoritative service layer', async () => {
+    const { service } = serviceWith();
+
+    await assert.rejects(
+        () => service.createManualOrder(7, { ...payload, shipping: -1 }),
+        error => error.statusCode === 400 && error.code === 'INVALID_SHIPPING'
+    );
+    await assert.rejects(
+        () => service.createManualOrder(7, { ...payload, tax: -1 }),
+        error => error.statusCode === 400 && error.code === 'INVALID_TAX'
+    );
+});
+
 test('admin manual-order endpoint validates input and returns the created order', async () => {
     let received;
     const controller = createOrdersController({

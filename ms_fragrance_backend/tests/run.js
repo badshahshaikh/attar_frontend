@@ -60,4 +60,6 @@ import './unit/analytics/refunds-usecase.test.js';
 import './unit/analytics/analytics-validator.test.js';
 import './unit/analytics/analytics-repository.test.js';
 import './unit/users/create-customer.test.js';
+import './unit/users/customer-hardening.test.js';
+import './unit/shared/normalize-phone.test.js';
 import './e2e/products/product-put.e2e.test.js';

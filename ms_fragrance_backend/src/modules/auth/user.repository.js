@@ -1,3 +1,5 @@
+import { normalizePhone } from '../../shared/phone.js';
+
 const CUSTOMER_COLUMNS = 'id, email, full_name, phone, alternate_phone, customer_notes, status, role, created_at, updated_at, last_login_at';
 const CUSTOMER_DETAIL_COLUMNS = 'u.id, u.email, u.full_name, u.phone, u.alternate_phone, u.customer_notes, u.status, u.role, u.created_at, u.updated_at, u.last_login_at';
 const CUSTOMER_ADDRESS_COLUMNS = 'id, address_type, label, full_name, phone, line1, line2, city, state, postal_code, country';
@@ -6,13 +8,6 @@ function createUserRepository({ query, withTransaction }) {
     const inTransaction = withTransaction || ((callback) => callback({ query }));
 
     async function saveManagementAddress(client, userId, type, label, address, fullName, phone) {
-        const existing = await client.query(
-            `SELECT id FROM public.addresses
-             WHERE user_id = $1 AND address_type = $2
-             ORDER BY id ASC LIMIT 1`,
-            [userId, type]
-        );
-
         const values = [
             address.fullName || fullName,
             address.phone || phone,
@@ -24,21 +19,26 @@ function createUserRepository({ query, withTransaction }) {
             address.country || 'India'
         ];
 
-        if (existing.rows[0]) {
-            await client.query(
-                `UPDATE public.addresses
-                 SET full_name = $1, phone = $2, line1 = $3, line2 = $4, city = $5,
-                     state = $6, postal_code = $7, country = $8, updated_at = NOW()
-                 WHERE user_id = $9 AND id = $10`,
-                [...values, userId, existing.rows[0].id]
-            );
-            return;
-        }
-
+        // True upsert on (user_id, address_type): the existing row keeps its id
+        // and created_at, only updated_at moves. The partial unique index
+        // `addresses_one_admin_type` (migrations/002_customer_management.sql) is
+        // the conflict target.
         await client.query(
             `INSERT INTO public.addresses
                 (user_id, address_type, label, full_name, phone, line1, line2, city, state, postal_code, country)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+             ON CONFLICT (user_id, address_type) WHERE address_type IS NOT NULL
+             DO UPDATE SET
+                label = EXCLUDED.label,
+                full_name = EXCLUDED.full_name,
+                phone = EXCLUDED.phone,
+                line1 = EXCLUDED.line1,
+                line2 = EXCLUDED.line2,
+                city = EXCLUDED.city,
+                state = EXCLUDED.state,
+                postal_code = EXCLUDED.postal_code,
+                country = EXCLUDED.country,
+                updated_at = NOW()`,
             [userId, type, label, ...values]
         );
     }
@@ -67,14 +67,19 @@ function createUserRepository({ query, withTransaction }) {
         },
 
         async findByPhone(phone) {
-            const digits = String(phone || '').replace(/\D/g, '');
-            const national = digits.length === 12 && digits.startsWith('91')
-                ? digits.slice(2)
-                : digits;
+            const normalized = normalizePhone(phone);
+            if (!normalized) return null;
+
+            // Compare the last 10 digits so formatted/country-code variants are
+            // treated as the same number. Customer-only to match the partial
+            // unique index used by migrations/006_customer_phone_unique.sql.
             const result = await query(
                 `SELECT * FROM public.users
-                 WHERE regexp_replace(COALESCE(phone, ''), '[^0-9]', '', 'g') IN ($1, '91' || $1)`,
-                [national]
+                 WHERE role = 'customer'
+                   AND RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '', 'g'), 10) = $1
+                 ORDER BY id ASC
+                 LIMIT 1`,
+                [normalized]
             );
             return result.rows[0] || null;
         },
@@ -128,16 +133,33 @@ function createUserRepository({ query, withTransaction }) {
                 );
                 const customer = result.rows[0];
                 if (!customer) return null;
-                await updateManagementAddress(client, id, 'billing', 'Billing', payload.billingAddress, payload.fullName, payload.phone);
-                await updateManagementAddress(client, id, 'shipping', 'Shipping', payload.shippingAddress, payload.fullName, payload.phone);
+                // Only touch an address when the caller sent that key. An
+                // omitted address keeps the stored row; an explicit null/empty
+                // address clears it.
+                if (Object.hasOwn(payload, 'billingAddress')) {
+                    await updateManagementAddress(client, id, 'billing', 'Billing', payload.billingAddress, payload.fullName, payload.phone);
+                }
+                if (Object.hasOwn(payload, 'shippingAddress')) {
+                    await updateManagementAddress(client, id, 'shipping', 'Shipping', payload.shippingAddress, payload.fullName, payload.phone);
+                }
                 return customer;
             });
         },
 
         async findCustomerDetailsById(id) {
+            // The summary uses the same "qualifying order" rule as analytics:
+            // payment_status = 'paid' AND status <> 'cancelled'. That keeps the
+            // customer total consistent with dashboard revenue instead of
+            // counting cancelled/unpaid orders. The history list below still
+            // shows every order (operational view).
             const result = await query(
-                `SELECT ${CUSTOMER_DETAIL_COLUMNS}, COUNT(o.id)::int AS order_count,
-                        COALESCE(SUM(o.total), 0)::numeric AS total_order_value
+                `SELECT ${CUSTOMER_DETAIL_COLUMNS},
+                        COUNT(o.id) FILTER (
+                            WHERE o.payment_status = 'paid' AND o.status <> 'cancelled'
+                        )::int AS order_count,
+                        COALESCE(SUM(o.total) FILTER (
+                            WHERE o.payment_status = 'paid' AND o.status <> 'cancelled'
+                        ), 0)::numeric AS total_order_value
                  FROM public.users u
                  LEFT JOIN public.orders o ON o.user_id = u.id
                  WHERE u.id = $1 AND u.role = 'customer'
@@ -232,11 +254,11 @@ function createUserRepository({ query, withTransaction }) {
                 values.push(`%${term}%`);
                 const digits = term.replace(/\D/g, '');
                 if (digits) {
-                    const national = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+                    const national = normalizePhone(term);
                     values.push(`%${digits}%`, `%${national}%`);
                     conditions.push(`(full_name ILIKE $1 OR email ILIKE $1 OR phone ILIKE $1
-                        OR regexp_replace(COALESCE(phone, ''), '[^0-9]', '', 'g') ILIKE $2
-                        OR regexp_replace(COALESCE(phone, ''), '[^0-9]', '', 'g') ILIKE $3)`);
+                        OR RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '', 'g'), 10) ILIKE $2
+                        OR RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '', 'g'), 10) ILIKE $3)`);
                 } else {
                     conditions.push('(full_name ILIKE $1 OR email ILIKE $1 OR phone ILIKE $1)');
                 }

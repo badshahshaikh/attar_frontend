@@ -3,9 +3,9 @@ import { randomUUID } from 'node:crypto';
 import AppError from '../../../../core/errors/AppError.js';
 import { logger } from '../../../../shared/logging/logger.js';
 import { toCustomer } from '../../user.mapper.js';
+import { mapCustomerUniqueViolation } from '../../unique-violation.js';
 
 const BCRYPT_ROUNDS = 12;
-const UNIQUE_VIOLATION = '23505';
 
 /**
  * CreateCustomerUseCase - Business logic for admin creating a customer
@@ -52,15 +52,8 @@ class CreateCustomerUseCase {
         } catch (error) {
             if (error.statusCode === 409) throw error;
 
-            if (error.code === UNIQUE_VIOLATION) {
-                const detail = error.detail || '';
-                if (detail.includes('email')) {
-                    throw new AppError('A customer with this email already exists', 409, 'EMAIL_TAKEN');
-                }
-                if (detail.includes('phone')) {
-                    throw new AppError('A customer with this phone number already exists', 409, 'PHONE_TAKEN');
-                }
-            }
+            const duplicate = mapCustomerUniqueViolation(error);
+            if (duplicate) throw duplicate;
 
             logger.error('[CREATE_CUSTOMER_ERROR]', { errorMessage: error.message });
             throw error;

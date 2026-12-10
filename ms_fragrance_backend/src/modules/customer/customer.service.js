@@ -1,5 +1,6 @@
 import AppError from '../../core/errors/AppError.js';
 import { logger } from '../../shared/logging/logger.js';
+import { normalizePhone } from '../../shared/phone.js';
 import { toCamelAddress, toCamelOrder } from './customer.mapper.js';
 import { createRazorpayClient, rupeesToPaise, verifyCheckoutSignature } from './razorpay.client.js';
 
@@ -166,17 +167,32 @@ function createCustomerService({ addressRepository, orderRepository, razorpayKey
         );
 
         const lines = buildLines(items, products);
-        const calculatedSubtotal = Number(
+        const subtotal = Number(
             lines.reduce((sum, line) => sum + line.lineTotal, 0).toFixed(2)
         );
-        if (discount > calculatedSubtotal) {
-            throw new AppError('Discount cannot exceed the product subtotal', 400, 'INVALID_DISCOUNT');
-        }
-        const subtotal = calculatedSubtotal;
+        const discountAmount = Number(discount);
+        const taxAmount = Number(tax);
         const shipping = shippingAmount === undefined
             ? (subtotal > FREE_SHIPPING_THRESHOLD ? 0 : FLAT_SHIPPING_CHARGE)
-            : shippingAmount;
-        const total = Number((subtotal - discount + shipping + tax).toFixed(2));
+            : Number(shippingAmount);
+
+        // Defence in depth: the manual-order validator already checks these,
+        // but every persistence path goes through here, so the constraints are
+        // enforced once at the authoritative layer too.
+        if (!Number.isFinite(discountAmount) || discountAmount < 0) {
+            throw new AppError('Discount must be a non-negative amount', 400, 'INVALID_DISCOUNT');
+        }
+        if (discountAmount > subtotal) {
+            throw new AppError('Discount cannot exceed the product subtotal', 400, 'INVALID_DISCOUNT');
+        }
+        if (!Number.isFinite(taxAmount) || taxAmount < 0) {
+            throw new AppError('Tax must be a non-negative amount', 400, 'INVALID_TAX');
+        }
+        if (!Number.isFinite(shipping) || shipping < 0) {
+            throw new AppError('Shipping must be a non-negative amount', 400, 'INVALID_SHIPPING');
+        }
+
+        const total = Number((subtotal - discountAmount + shipping + taxAmount).toFixed(2));
 
         if (!Number.isFinite(total) || total < 0) {
             throw new AppError('Order total is invalid', 400, 'INVALID_TOTAL');
@@ -197,8 +213,8 @@ function createCustomerService({ addressRepository, orderRepository, razorpayKey
                     lines,
                     subtotal,
                     shipping,
-                    discount,
-                    tax,
+                    discount: discountAmount,
+                    tax: taxAmount,
                     paymentMethod,
                     paymentReference,
                     shippingMethod,
@@ -222,12 +238,6 @@ function createCustomerService({ addressRepository, orderRepository, razorpayKey
         }
 
         throw new AppError('Unable to create your order right now', 500, 'ORDER_FAILED');
-    }
-
-    function normalizePhone(raw) {
-        if (!raw) return '';
-        const digits = String(raw).replace(/\D/g, '');
-        return digits.length >= 10 ? digits.slice(-10) : digits;
     }
 
     // Loads an order that belongs to this customer, or 404s exactly like the
@@ -413,7 +423,13 @@ function createCustomerService({ addressRepository, orderRepository, razorpayKey
         },
 
         async createManualOrder(customerId, payload) {
-            const customer = await orderRepository.findCustomerForManualOrder(customerId);
+            // Reuse an existing customer by id, falling back to a normalised
+            // phone match so an admin does not create a duplicate record when
+            // the order form only has the shipping phone.
+            const customer = await orderRepository.findCustomerForManualOrder({
+                id: customerId,
+                phone: payload.shippingAddress?.phone,
+            });
 
             if (!customer) {
                 throw new AppError('Select an existing customer', 404, 'CUSTOMER_NOT_FOUND');
@@ -437,7 +453,7 @@ function createCustomerService({ addressRepository, orderRepository, razorpayKey
                 }
             }
 
-            return persistOrder(customerId, {
+            return persistOrder(customer.id, {
                 address: payload.shippingAddress,
                 billingAddress: payload.billingAddress,
                 products: productRows,

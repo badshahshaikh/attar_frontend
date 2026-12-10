@@ -13,7 +13,7 @@ class CreateManualOrderUseCase {
     }
 
     async getCustomerAddresses(customerId) {
-        const customer = await this.orderRepository.findCustomerForManualOrder(customerId);
+        const customer = await this.orderRepository.findCustomerForManualOrder({ id: customerId });
         if (!customer) return null;
         return this.customerService.listAddresses(customerId);
     }

@@ -1,5 +1,6 @@
 import ValidationError from '../../core/errors/ValidationError.js';
 import { requireText } from '../../core/validation/validation.helpers.js';
+import { normalizePhone } from '../../shared/phone.js';
 
 const PHONE_PATTERN = /^[6-9]\d{9}$/;
 const POSTAL_PATTERN = /^[0-9]{6}$/;
@@ -12,8 +13,7 @@ const MANUAL_PAYMENT_METHODS = ['cod', 'upi', 'bank_transfer', 'online', 'cash',
 const MANUAL_ORDER_STATUSES = ['placed', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled'];
 
 function requirePhone(value) {
-    const digits = String(requireText(value, 'Phone number')).replace(/\D/g, '');
-    const national = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+    const national = normalizePhone(requireText(value, 'Phone number'));
 
     if (!PHONE_PATTERN.test(national)) {
         throw new ValidationError('Enter a valid 10-digit phone number');

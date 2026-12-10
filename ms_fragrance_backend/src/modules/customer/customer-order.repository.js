@@ -1,5 +1,6 @@
 import { logger } from '../../shared/logging/logger.js';
 import AppError from '../../core/errors/AppError.js';
+import { normalizePhone } from '../../shared/phone.js';
 
 const ORDER_COLUMNS = `id, order_number, status, subtotal, shipping, total,
     contact_name, contact_phone, shipping_address, notes, source,
@@ -22,14 +23,40 @@ function createCustomerOrderRepository({ query, withTransaction }) {
             return result.rows;
         },
 
-        async findCustomerForManualOrder(id) {
-            const result = await query(
+        // Reuse an existing customer by id first, then fall back to a normalised
+        // phone match. This keeps manual-order creation from pointing at a
+        // duplicate customer record when the UI only knows the phone number.
+        async findCustomerForManualOrder(customer) {
+            const id = typeof customer === 'object' && customer !== null
+                ? customer.id
+                : customer;
+            const phone = typeof customer === 'object' && customer !== null
+                ? customer.phone
+                : null;
+
+            if (id !== undefined && id !== null && id !== '') {
+                const byId = await query(
+                    `SELECT id, full_name, email, phone
+                     FROM public.users
+                     WHERE id = $1 AND role = 'customer'`,
+                    [id]
+                );
+                if (byId.rows[0]) return byId.rows[0];
+            }
+
+            const normalized = normalizePhone(phone);
+            if (!normalized) return null;
+
+            const byPhone = await query(
                 `SELECT id, full_name, email, phone
                  FROM public.users
-                 WHERE id = $1 AND role = 'customer'`,
-                [id]
+                 WHERE role = 'customer'
+                   AND RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '', 'g'), 10) = $1
+                 ORDER BY id ASC
+                 LIMIT 1`,
+                [normalized]
             );
-            return result.rows[0] || null;
+            return byPhone.rows[0] || null;
         },
 
         async list(userId, limit = 50) {
@@ -184,7 +211,7 @@ function createCustomerOrderRepository({ query, withTransaction }) {
         async claimGuestOrders(userId, { phone = '', email = '' } = {}) {
             if (!userId) return 0;
 
-            const cleanPhone = String(phone || '').replace(/\D/g, '').slice(-10);
+            const cleanPhone = normalizePhone(phone);
             const cleanEmail = String(email || '').trim().toLowerCase();
 
             if (!cleanPhone && !cleanEmail) return 0;

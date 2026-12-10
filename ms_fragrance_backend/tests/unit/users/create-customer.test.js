@@ -226,9 +226,9 @@ test('user repository phone checks and searches handle formatted Indian phone nu
     await repository.findAllCustomers({ search: '+91 98765 43210' });
 
     assert.deepEqual(calls[0].values, ['9876543210']);
-    assert.match(calls[0].sql, /regexp_replace/);
+    assert.match(calls[0].sql, /regexp_replace/i);
     assert.deepEqual(calls[1].values, ['%+91 98765 43210%', '%919876543210%', '%9876543210%']);
-    assert.match(calls[1].sql, /regexp_replace/);
+    assert.match(calls[1].sql, /regexp_replace/i);
     assert.deepEqual(calls[2].values, ['%+91 98765 43210%', '%919876543210%', '%9876543210%', 50, 0]);
 });
 

@@ -1,5 +1,6 @@
 import AppError from '../../../../core/errors/AppError.js';
 import { toCustomer } from '../../user.mapper.js';
+import { mapCustomerUniqueViolation } from '../../unique-violation.js';
 
 class UpdateCustomerUseCase {
     constructor(userRepository) {
@@ -25,9 +26,8 @@ class UpdateCustomerUseCase {
             return toCustomer(customer);
         } catch (error) {
             if (error.statusCode === 404 || error.statusCode === 409) throw error;
-            if (error.code === '23505') {
-                throw new AppError('A customer with this email already exists', 409, 'EMAIL_TAKEN');
-            }
+            const duplicate = mapCustomerUniqueViolation(error);
+            if (duplicate) throw duplicate;
             throw error;
         }
     }

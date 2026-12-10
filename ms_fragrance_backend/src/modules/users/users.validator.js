@@ -1,5 +1,6 @@
 import ValidationError from '../../core/errors/ValidationError.js';
 import { requireText } from '../../core/validation/validation.helpers.js';
+import { normalizePhone } from '../../shared/phone.js';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_PATTERN = /^[6-9]\d{9}$/;
@@ -22,11 +23,7 @@ function optionalEmail(value) {
 }
 
 function requirePhone(value) {
-    const digits = String(requireText(value, 'Phone number')).replace(/\D/g, '');
-
-    const national = digits.length === 12 && digits.startsWith('91')
-        ? digits.slice(2)
-        : digits;
+    const national = normalizePhone(requireText(value, 'Phone number'));
 
     if (!PHONE_PATTERN.test(national)) {
         throw new ValidationError('Enter a valid 10-digit phone number');
@@ -98,17 +95,28 @@ function validateCustomerFields(body, { creating = false } = {}) {
         throw new ValidationError('Customer status must be active or inactive');
     }
 
-    return {
+    const customer = {
         fullName,
         email,
         phone,
         alternatePhone,
         notes,
         status,
-        billingAddress: validateAddress(body.billingAddress, 'Billing'),
-        shippingAddress: validateAddress(body.shippingAddress, 'Shipping'),
         ...(creating ? { password: requirePasswordOptional(body.password) } : {})
     };
+
+    // On create both keys are kept (null when absent) so the repository sees an
+    // explicit "no address". On update only the keys the caller actually sent
+    // are forwarded: leaving an address out keeps the stored one, while sending
+    // null/empty clears it.
+    if (creating || Object.hasOwn(body, 'billingAddress')) {
+        customer.billingAddress = validateAddress(body.billingAddress, 'Billing');
+    }
+    if (creating || Object.hasOwn(body, 'shippingAddress')) {
+        customer.shippingAddress = validateAddress(body.shippingAddress, 'Shipping');
+    }
+
+    return customer;
 }
 
 export function validateCreateCustomer(body) {
