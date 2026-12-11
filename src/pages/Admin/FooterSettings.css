@@ -13,6 +13,9 @@
 .footer-settings-section {
     counter-increment: fs-section;
     border-left: 3px solid var(--section-accent, var(--color-accent));
+    /* Subtler corner than the shared 8px section radius — matches the
+       square-ish cards/inputs on SEO settings and the other form fields. */
+    border-radius: var(--admin-radius-sm);
 }
 
 .footer-settings-section .admin-form-section-index {
@@ -78,11 +81,11 @@
 
 .footer-settings-form .admin-field input {
     min-height: 40px;
-    border-radius: var(--admin-radius-md);
+    border-radius: var(--admin-radius-sm);
 }
 
 .footer-settings-form .admin-field textarea {
-    border-radius: var(--admin-radius-md);
+    border-radius: var(--admin-radius-sm);
 }
 
 .footer-settings-json {
@@ -107,7 +110,7 @@
     padding: 4px;
     background: var(--color-white);
     border: 1px solid var(--color-border);
-    border-radius: var(--admin-radius-md);
+    border-radius: var(--admin-radius-sm);
 }
 
 /* Toggle rows (footer links / newsletter) with themed checkboxes */
@@ -123,7 +126,7 @@
     gap: 10px;
     padding: 10px 12px;
     border: 1px solid var(--color-border);
-    border-radius: var(--admin-radius-md);
+    border-radius: var(--admin-radius-sm);
     background: var(--color-bg-primary);
     color: var(--color-text-primary);
     font-size: 0.875rem;

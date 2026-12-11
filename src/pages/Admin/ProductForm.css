@@ -21,6 +21,9 @@
 .product-form-section {
     counter-increment: pf-section;
     border-left: 3px solid var(--section-accent, var(--color-accent));
+    /* Subtler corner than the shared 8px section radius — matches the
+       square-ish cards/inputs on SEO settings and the other form fields. */
+    border-radius: var(--admin-radius-sm);
 }
 
 .product-form-section .admin-form-section-index {
@@ -84,11 +87,23 @@
 .product-form .admin-field input,
 .product-form .admin-field select {
     min-height: 40px;
-    border-radius: var(--admin-radius-md);
+    border-radius: var(--admin-radius-sm);
 }
 
 .product-form .admin-field textarea {
-    border-radius: var(--admin-radius-md);
+    border-radius: var(--admin-radius-sm);
+}
+
+.product-form-page .admin-ai-product {
+    border-radius: var(--admin-radius-sm);
+}
+
+/* Inner controls inside the sections follow the same subtler corner */
+.product-form .admin-add-button,
+.product-form .admin-remove-button,
+.product-form .admin-empty-field,
+.product-form .admin-ai-image-preview {
+    border-radius: var(--admin-radius-sm);
 }
 
 .product-form-image-ai {
