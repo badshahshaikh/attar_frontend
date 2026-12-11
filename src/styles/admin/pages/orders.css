@@ -30,33 +30,117 @@
     color: var(--color-text-secondary);
 }
 
-/* Toolbar filter selects (styled to match .admin-toolbar input) */
+/* Toolbar: search + status filters on one aligned 40px control row.
+   Compact fixed-width selects on desktop; on mobile the search spans the
+   row and the two filters share it as equal columns. */
+.order-toolbar {
+    flex: 1 1 auto;
+    min-width: 0;
+    align-items: flex-end;
+}
+
+.order-toolbar .admin-search {
+    flex: 1 1 260px;
+    max-width: 520px;
+}
+
+.order-toolbar .admin-search input {
+    /* Cancel the legacy .admin-toolbar input{flex:1;max-width:340px}: in this
+       column layout flex-basis:0% collapsed the box to ~18px tall. */
+    flex: none;
+    max-width: none;
+    height: 40px;
+}
+
 .order-filter {
     display: flex;
     flex-direction: column;
     gap: var(--admin-space-1);
+    flex: 0 0 auto;
 }
 
-.order-filter label {
-    font-size: .75rem;
+.order-filter--status select {
+    width: 176px;
+}
+
+.order-filter--payment select {
+    width: 196px;
+}
+
+.order-toolbar .order-filter label,
+.order-toolbar .admin-search label {
+    font-size: .875rem;
+    font-weight: 600;
     color: var(--color-text-secondary);
 }
 
-.order-filter select {
+.order-select-wrap {
+    position: relative;
+    display: block;
+}
+
+.order-select-chevron {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+    color: var(--color-text-muted);
+}
+
+.order-toolbar .order-filter select {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    height: 40px;
+    padding: 0 34px 0 12px;
     border: 1px solid var(--color-border);
+    border-radius: var(--admin-radius-md);
     background: var(--color-bg-primary);
-    padding: .55rem .7rem;
-    border-radius: var(--admin-radius-sm);
     font-size: .875rem;
     font-family: var(--font-sans);
     color: var(--color-text-primary);
-    min-width: 150px;
     cursor: pointer;
+    transition: border-color var(--admin-transition);
 }
 
-.order-filter select:focus {
+.order-filter--status .order-select-wrap {
+    width: 176px;
+}
+
+.order-filter--payment .order-select-wrap {
+    width: 196px;
+}
+
+.order-toolbar .order-filter select:hover {
+    border-color: var(--color-accent);
+}
+
+.order-toolbar .order-filter select:focus-visible {
     outline: 2px solid var(--admin-focus-ring);
     border-color: var(--color-accent);
+}
+
+@media (max-width: 700px) {
+    .admin-toolbar.order-toolbar {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: end;
+        width: 100%;
+    }
+
+    .order-toolbar .admin-search {
+        grid-column: 1 / -1;
+        max-width: none;
+    }
+
+    .order-filter .order-select-wrap {
+        width: 100%;
+    }
+
+    .order-toolbar .order-filter select {
+        width: 100%;
+    }
 }
 
 /* ── Order details modal (mirrors the BulkProducts modal design) ── */

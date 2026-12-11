@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react';
 import Pagination from '../Pagination/Pagination';
 
 const getRowKey = (row, rowKey, index) => {
@@ -297,10 +297,13 @@ export default function DataTable({
                                 aria-haspopup="true"
                                 onClick={() => setColumnsOpen((open) => !open)}
                             >
+                                <SlidersHorizontal size={16} aria-hidden="true" />
                                 Columns
+                                <ChevronDown className="admin-data-table-columns-chevron" size={15} aria-hidden="true" />
                             </button>
                             {columnsOpen && (
                                 <div className="admin-data-table-columns-panel" role="group" aria-label="Toggle columns">
+                                    <p className="admin-data-table-columns-title">Show columns</p>
                                     {columns.map((column) => {
                                         const checked = columnVisibility?.[column.key]
                                             ?? localColumnVisibility[column.key]

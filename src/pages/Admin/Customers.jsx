@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ChevronDown } from 'lucide-react';
 import PageHeader from '../../components/admin/PageHeader';
 import DataTable from '../../components/admin/DataTable/DataTable';
 import CustomerForm from '../../components/admin/CustomerForm';
@@ -191,13 +192,16 @@ export default function Customers() {
     const totalCustomers = pagination.totalCustomers ?? customers.length;
     const toolbar = (
         <div className="admin-toolbar">
-            <label className="admin-field">
+            <label>
                 <span>Status</span>
-                <select value={status} onChange={(event) => { prepareListChange(); setPage(1); setStatus(event.target.value); }}>
-                    <option value="">All statuses</option>
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                </select>
+                <span className="admin-select-wrap">
+                    <select value={status} onChange={(event) => { prepareListChange(); setPage(1); setStatus(event.target.value); }}>
+                        <option value="">All statuses</option>
+                        <option value="active">Active</option>
+                        <option value="inactive">Inactive</option>
+                    </select>
+                    <ChevronDown className="admin-select-chevron" size={16} aria-hidden="true" />
+                </span>
             </label>
             {filtersActive && (
                 <button type="button" className="btn btn-outline" onClick={clearFilters}>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { FileText, MessageCircle } from 'lucide-react';
+import { ChevronDown, FileText, MessageCircle } from 'lucide-react';
 import PageHeader from '../../components/admin/PageHeader';
 import DataTable from '../../components/admin/DataTable/DataTable';
 import Pagination from '../../components/admin/Pagination/Pagination';
@@ -407,7 +407,7 @@ export default function Orders() {
                     emptyMessage="Try another search or filter."
                     onRowClick={handleView}
                     toolbar={(
-                        <div className="admin-toolbar">
+                        <div className="admin-toolbar order-toolbar">
                             <div className="admin-search">
                                 <label htmlFor="order-search">Search orders</label>
                                 <input
@@ -421,37 +421,43 @@ export default function Orders() {
                                     placeholder="Search by order number, name, email or phone..."
                                 />
                             </div>
-                            <div className="order-filter">
+                            <div className="order-filter order-filter--status">
                                 <label htmlFor="order-status-filter">Order Status</label>
-                                <select
-                                    id="order-status-filter"
-                                    value={statusFilter}
-                                    onChange={event => {
-                                        setPage(1);
-                                        setStatusFilter(event.target.value);
-                                    }}
-                                >
-                                    <option value="">All order statuses</option>
-                                    {ORDER_STATUS_OPTIONS.map(status => (
-                                        <option key={status} value={status}>{statusLabel(status)}</option>
-                                    ))}
-                                </select>
+                                <span className="order-select-wrap">
+                                    <select
+                                        id="order-status-filter"
+                                        value={statusFilter}
+                                        onChange={event => {
+                                            setPage(1);
+                                            setStatusFilter(event.target.value);
+                                        }}
+                                    >
+                                        <option value="">All order statuses</option>
+                                        {ORDER_STATUS_OPTIONS.map(status => (
+                                            <option key={status} value={status}>{statusLabel(status)}</option>
+                                        ))}
+                                    </select>
+                                    <ChevronDown className="order-select-chevron" size={16} aria-hidden="true" />
+                                </span>
                             </div>
-                            <div className="order-filter">
+                            <div className="order-filter order-filter--payment">
                                 <label htmlFor="payment-status-filter">Payment Status</label>
-                                <select
-                                    id="payment-status-filter"
-                                    value={paymentFilter}
-                                    onChange={event => {
-                                        setPage(1);
-                                        setPaymentFilter(event.target.value);
-                                    }}
-                                >
-                                    <option value="">All payment statuses</option>
-                                    {PAYMENT_STATUS_OPTIONS.map(payment => (
-                                        <option key={payment} value={payment}>{paymentLabel(payment)}</option>
-                                    ))}
-                                </select>
+                                <span className="order-select-wrap">
+                                    <select
+                                        id="payment-status-filter"
+                                        value={paymentFilter}
+                                        onChange={event => {
+                                            setPage(1);
+                                            setPaymentFilter(event.target.value);
+                                        }}
+                                    >
+                                        <option value="">All payment statuses</option>
+                                        {PAYMENT_STATUS_OPTIONS.map(payment => (
+                                            <option key={payment} value={payment}>{paymentLabel(payment)}</option>
+                                        ))}
+                                    </select>
+                                    <ChevronDown className="order-select-chevron" size={16} aria-hidden="true" />
+                                </span>
                             </div>
                         </div>
                     )}
