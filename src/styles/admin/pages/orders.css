@@ -64,7 +64,10 @@
     position: fixed;
     inset: 0;
     background: var(--admin-overlay);
-    z-index: 100;
+    /* Above the fixed admin sidebar (z-index 250) and mobile drawer backdrop
+       (240), matching the shared Modal (.admin-popup-backdrop: 600). At 100
+       the centred dialog slid under the sidebar on larger screens. */
+    z-index: 600;
     display: flex;
     align-items: center;
     justify-content: center;

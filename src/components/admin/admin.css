@@ -1212,11 +1212,13 @@
         border-bottom-color: var(--admin-sidebar-border);
     }
 
-    .admin-menu-toggle {
+    /* Higher specificity than the page-level admin-shared.css copies so the
+       toggle stays visible no matter which lazy chunk CSS loads last. */
+    .admin-shell .admin-menu-toggle {
         display: inline-flex;
     }
 
-    .admin-drawer-close {
+    .admin-shell .admin-drawer-close {
         display: inline-flex;
     }
 
@@ -1550,7 +1552,7 @@
     position: fixed;
     inset: 0;
     background: var(--admin-overlay);
-    z-index: 100;
+    z-index: 600;
     display: flex;
     align-items: center;
     justify-content: center;

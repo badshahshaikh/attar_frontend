@@ -7,24 +7,10 @@
   position: relative;
 }
 
-/* Hamburger menu toggle */
-.admin-menu-toggle {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--color-border);
-  background: var(--color-white);
-  border-radius: var(--radius-sm);
-  color: var(--color-text-primary);
-  box-shadow: var(--shadow-subtle);
-  cursor: pointer;
-}
-.admin-menu-toggle:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
+/* Hamburger toggle / drawer close styles live in components/admin/admin.css
+   (loaded by AdminLayout). Do not redeclare them here: this file is imported
+   by lazy page chunks, and a later-loaded `display: none` copy hid the mobile
+   hamburger after in-app navigation until a refresh reordered the CSS. */
 
 /* Backdrop shown behind the mobile drawer */
 .admin-drawer-backdrop {
@@ -33,25 +19,6 @@
   background: var(--admin-overlay-soft);
   z-index: 240;
   cursor: pointer;
-}
-
-/* Close (X) button inside the open mobile drawer */
-.admin-drawer-close {
-  display: none;
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  z-index: 10;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--color-border);
-  background: var(--color-white);
-  border-radius: var(--radius-sm);
-  color: var(--color-text-primary);
-  box-shadow: var(--shadow-subtle);
-  cursor: pointer;
-  align-items: center;
-  justify-content: center;
 }
 
 /* Sidebar */
@@ -136,7 +103,7 @@
 .admin-notice-card { border: 1px solid var(--color-border); background: var(--color-bg-secondary); padding: 14px 16px; border-radius: var(--radius-sm); margin-bottom: 16px; display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
 .admin-notice-card p { margin: 4px 0 0; color: var(--color-text-secondary); font-size: 13px; }
 .admin-notice-card h3 { margin: 0; font-size: 14px; color: var(--color-text-primary); }
-.admin-modal-overlay { position: fixed; inset: 0; background: var(--admin-overlay-soft, rgba(26,24,23,0.35)); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 400; }
+.admin-modal-overlay { position: fixed; inset: 0; background: var(--admin-overlay-soft, rgba(26,24,23,0.35)); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 600; }
 .admin-modal { width: min(100%, 520px); background: var(--color-bg-primary); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 20px; box-shadow: var(--shadow-subtle); }
 .admin-modal-header h2 { margin: 0; font-size: 1.1rem; color: var(--color-text-primary); }
 .admin-modal-text { margin: 12px 0 0; color: var(--color-text-secondary); font-size: 14px; line-height: 1.6; }

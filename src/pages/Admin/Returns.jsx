@@ -10,6 +10,10 @@ import {
 } from '../../services/adminReturnService';
 import { fetchOrders } from '../../services/adminOrderService';
 import '../../styles/admin/pages/returns.css';
+// Return modals reuse the .order-modal-* primitives; import them here so the
+// pop-ups are styled (and above the sidebar) even on a direct visit to
+// /admin/returns without first opening Orders in the same session.
+import '../../styles/admin/pages/orders.css';
 
 import DataTable from '../../components/admin/DataTable/DataTable';
 import Pagination from '../../components/admin/Pagination/Pagination';
