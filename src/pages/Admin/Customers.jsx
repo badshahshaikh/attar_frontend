@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Search, X } from 'lucide-react';
 import PageHeader from '../../components/admin/PageHeader';
 import DataTable from '../../components/admin/DataTable/DataTable';
 import CustomerForm from '../../components/admin/CustomerForm';
@@ -232,6 +232,50 @@ export default function Customers() {
 
                 {error && <div className="admin-alert" role="alert">{error}</div>}
                 {notice && <div className="admin-alert admin-alert-success" role="status">{notice}</div>}
+
+                <div className="customer-mobile-toolbar">
+                    <div className="admin-data-table-search">
+                        <label htmlFor="customers-mobile-search">Search customers</label>
+                        <div>
+                            <span className="admin-search-icon" aria-hidden="true"><Search size={16} /></span>
+                            <input
+                                id="customers-mobile-search"
+                                type="search"
+                                value={search}
+                                placeholder="Search by name, phone or email"
+                                onChange={(event) => { prepareListChange(); setPage(1); setSearch(event.target.value); }}
+                            />
+                            {search && (
+                                <button
+                                    type="button"
+                                    className="admin-search-clear"
+                                    aria-label="Clear search"
+                                    onClick={() => { prepareListChange(); setPage(1); setSearch(''); }}
+                                >
+                                    <X size={16} aria-hidden="true" />
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                    <div className="admin-toolbar">
+                        <label>
+                            <span>Status</span>
+                            <span className="admin-select-wrap">
+                                <select value={status} onChange={(event) => { prepareListChange(); setPage(1); setStatus(event.target.value); }}>
+                                    <option value="">All statuses</option>
+                                    <option value="active">Active</option>
+                                    <option value="inactive">Inactive</option>
+                                </select>
+                                <ChevronDown className="admin-select-chevron" size={16} aria-hidden="true" />
+                            </span>
+                        </label>
+                        {filtersActive && (
+                            <button type="button" className="btn btn-outline" onClick={clearFilters}>
+                                Clear filters
+                            </button>
+                        )}
+                    </div>
+                </div>
 
                 {loading ? (
                     <div className="admin-table-wrap" aria-busy="true">

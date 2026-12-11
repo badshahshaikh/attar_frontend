@@ -160,8 +160,10 @@
 }
 
 .order-modal {
-    background: var(--color-white);
+    background: var(--color-bg-primary);
     border: 1px solid var(--color-border);
+    border-radius: var(--admin-radius-lg);
+    box-shadow: var(--shadow-hover);
     padding: var(--admin-space-5);
     max-width: 680px;
     width: 100%;
@@ -218,55 +220,85 @@
     margin-bottom: var(--admin-space-3);
 }
 
-/* ── Editable status controls in the order detail modal ── */
+/* ── Status + invoice card in the order detail modal ── */
 .order-status-manage {
     display: flex;
     flex-direction: column;
-    gap: var(--admin-space-2);
-    padding: 10px 12px;
+    gap: var(--admin-space-3);
+    padding: 14px 16px;
     margin-bottom: var(--admin-space-3);
-    background: var(--color-bg-secondary);
+    background: var(--color-white);
     border: 1px solid var(--color-border);
+    border-left: 3px solid var(--color-accent);
+    border-radius: var(--admin-radius-lg);
 }
 
-.order-status-manage-row {
+.order-status-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--admin-space-3);
+}
+
+.order-status-field {
     display: flex;
-    align-items: center;
-    gap: 10px;
+    flex-direction: column;
+    gap: var(--admin-space-1);
+    min-width: 0;
 }
 
-.order-status-manage-row label {
-    flex: 0 0 130px;
+.order-status-field label {
     font-size: .75rem;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: .06em;
     color: var(--color-text-secondary);
 }
 
-.order-status-manage-row select {
-    flex: 1;
+.order-status-select-wrap {
+    position: relative;
+    display: block;
+}
+
+.order-status-chevron {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+    color: var(--color-text-muted);
+}
+
+.order-status-field select {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    height: 40px;
+    padding: 0 34px 0 12px;
     border: 1px solid var(--color-border);
+    border-radius: var(--admin-radius-md);
     background: var(--color-bg-primary);
-    padding: .5rem .7rem;
-    border-radius: var(--admin-radius-sm);
     font-size: .875rem;
     font-family: var(--font-sans);
     color: var(--color-text-primary);
     cursor: pointer;
+    transition: border-color var(--admin-transition);
 }
 
-.order-status-manage-row select:focus {
+.order-status-field select:hover {
+    border-color: var(--color-accent);
+}
+
+.order-status-field select:focus-visible {
     outline: 2px solid var(--admin-focus-ring);
     border-color: var(--color-accent);
 }
 
-.order-status-manage-row select:disabled {
+.order-status-field select:disabled {
     opacity: .6;
     cursor: not-allowed;
 }
 
 .order-status-saving {
-    flex: 0 0 auto;
     font-size: .78rem;
     color: var(--color-text-secondary);
 }
@@ -280,27 +312,32 @@
     color: var(--color-success);
 }
 
-/* ── Invoice actions in the order detail modal ── */
-.order-invoice-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 10px 12px;
-    margin-bottom: var(--admin-space-3);
-    background: var(--color-bg-secondary);
-    border: 1px solid var(--color-border);
-}
-
+/* Invoice actions row inside the status card */
 .order-invoice-buttons {
     display: flex;
     flex-wrap: wrap;
     gap: var(--admin-space-2);
+    padding-top: var(--admin-space-3);
+    border-top: 1px solid var(--color-border);
 }
 
 .order-invoice-btn {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: var(--admin-space-2);
+    min-height: 38px;
+    font-size: .85rem;
+}
+
+.order-invoice-btn--whatsapp {
+    color: var(--admin-success-text);
+    border-color: var(--admin-success-border);
+}
+
+.order-invoice-btn--whatsapp:hover {
+    color: var(--admin-success-text);
+    border-color: var(--admin-success-text);
 }
 
 .order-invoice-btn:disabled {
@@ -312,12 +349,16 @@
 }
 
 @media (max-width: 600px) {
-    .order-status-manage-row {
-        flex-wrap: wrap;
+    .order-status-fields {
+        grid-template-columns: 1fr;
     }
 
-    .order-status-manage-row label {
-        flex-basis: 100%;
+    .order-invoice-buttons {
+        flex-direction: column;
+    }
+
+    .order-invoice-btn {
+        width: 100%;
     }
 }
 
@@ -339,9 +380,10 @@
 }
 
 .order-modal-section {
-    background: var(--color-bg-secondary);
+    background: var(--color-white);
     border: 1px solid var(--color-border);
-    padding: 10px 12px;
+    border-radius: var(--admin-radius-lg);
+    padding: 14px 16px;
     margin-bottom: 10px;
 }
 
@@ -351,10 +393,16 @@
 
 .order-modal-section h3 {
     font-size: .75rem;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: .06em;
-    color: var(--color-text-secondary);
-    margin-bottom: 6px;
+    color: var(--color-accent);
+    margin-bottom: 8px;
+}
+
+.order-modal-section .admin-table-wrap {
+    border: 0;
+    background: transparent;
 }
 
 .order-modal-section p {
@@ -379,36 +427,51 @@
     white-space: nowrap;
 }
 
+/* Invoice-style totals card, right-aligned under the items table */
 .order-modal-totals {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
     margin-left: auto;
-    max-width: 260px;
-    padding-top: 4px;
+    width: min(300px, 100%);
+    padding: 14px 16px;
+    background: var(--color-white);
+    border: 1px solid var(--color-border);
+    border-radius: var(--admin-radius-lg);
 }
 
 .order-modal-totals div {
     display: flex;
     justify-content: space-between;
-    gap: var(--admin-space-2);
-    font-size: .8rem;
+    gap: var(--admin-space-3);
+    font-size: .875rem;
     color: var(--color-text-secondary);
 }
 
 .order-modal-totals strong {
     color: var(--color-text-primary);
     font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
 .order-modal-totals .order-modal-total {
     border-top: 1px solid var(--color-border);
-    padding-top: 6px;
-    font-size: .92rem;
+    padding-top: 10px;
+    margin-top: 2px;
+    font-size: 1rem;
+    color: var(--color-text-primary);
 }
 
 .order-modal-totals .order-modal-total strong {
-    font-weight: 600;
+    font-weight: 700;
+}
+
+@media (max-width: 600px) {
+    .order-modal-totals {
+        margin-left: 0;
+        width: 100%;
+    }
 }
 
 .order-modal-dates {

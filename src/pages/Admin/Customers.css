@@ -262,3 +262,17 @@
         gap: 8px;
     }
 }
+
+/* ── Mobile list toolbar (search + status above the cards) ── */
+.customer-mobile-toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--admin-space-3);
+    margin-bottom: var(--admin-space-3);
+}
+
+.customer-mobile-toolbar .admin-data-table-search {
+    flex: none;
+    width: 100%;
+    max-width: none;
+}

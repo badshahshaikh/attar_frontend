@@ -499,47 +499,48 @@ export default function Orders() {
                             <div className="admin-alert">{detailError}</div>
                         ) : detail ? (
                             <>
-                                <div className="order-modal-badges">
-                                    <span className={statusBadgeClass(detail.status)}>{statusLabel(detail.status)}</span>
-                                    <span className={paymentBadgeClass(detail.paymentStatus)}>{paymentLabel(detail.paymentStatus)}</span>
-                                </div>
-
                                 <div className="order-status-manage">
-                                    <div className="order-status-manage-row">
-                                        <label htmlFor="order-detail-status">Order Status</label>
-                                        <select
-                                            id="order-detail-status"
-                                            value={detail.status}
-                                            disabled={savingField !== ''}
-                                            onChange={event => handleStatusChange('status', event.target.value)}
-                                        >
-                                            {ORDER_STATUS_OPTIONS.map(status => (
-                                                <option key={status} value={status}>{statusLabel(status)}</option>
-                                            ))}
-                                        </select>
-                                        {savingField === 'status' && <span className="order-status-saving">Saving…</span>}
-                                    </div>
+                                    <div className="order-status-fields">
+                                        <div className="order-status-field">
+                                            <label htmlFor="order-detail-status">Order Status</label>
+                                            <span className="order-status-select-wrap">
+                                                <select
+                                                    id="order-detail-status"
+                                                    value={detail.status}
+                                                    disabled={savingField !== ''}
+                                                    onChange={event => handleStatusChange('status', event.target.value)}
+                                                >
+                                                    {ORDER_STATUS_OPTIONS.map(status => (
+                                                        <option key={status} value={status}>{statusLabel(status)}</option>
+                                                    ))}
+                                                </select>
+                                                <ChevronDown className="order-status-chevron" size={16} aria-hidden="true" />
+                                            </span>
+                                            {savingField === 'status' && <span className="order-status-saving">Saving…</span>}
+                                        </div>
 
-                                    <div className="order-status-manage-row">
-                                        <label htmlFor="order-detail-payment-status">Payment Status</label>
-                                        <select
-                                            id="order-detail-payment-status"
-                                            value={detail.paymentStatus}
-                                            disabled={savingField !== ''}
-                                            onChange={event => handleStatusChange('paymentStatus', event.target.value)}
-                                        >
-                                            {PAYMENT_STATUS_OPTIONS.map(payment => (
-                                                <option key={payment} value={payment}>{paymentLabel(payment)}</option>
-                                            ))}
-                                        </select>
-                                        {savingField === 'paymentStatus' && <span className="order-status-saving">Saving…</span>}
+                                        <div className="order-status-field">
+                                            <label htmlFor="order-detail-payment-status">Payment Status</label>
+                                            <span className="order-status-select-wrap">
+                                                <select
+                                                    id="order-detail-payment-status"
+                                                    value={detail.paymentStatus}
+                                                    disabled={savingField !== ''}
+                                                    onChange={event => handleStatusChange('paymentStatus', event.target.value)}
+                                                >
+                                                    {PAYMENT_STATUS_OPTIONS.map(payment => (
+                                                        <option key={payment} value={payment}>{paymentLabel(payment)}</option>
+                                                    ))}
+                                                </select>
+                                                <ChevronDown className="order-status-chevron" size={16} aria-hidden="true" />
+                                            </span>
+                                            {savingField === 'paymentStatus' && <span className="order-status-saving">Saving…</span>}
+                                        </div>
                                     </div>
 
                                     {statusError && <div className="admin-alert order-status-feedback">{statusError}</div>}
                                     {statusSuccess && <div className="order-status-success order-status-feedback">{statusSuccess}</div>}
-                                </div>
 
-                                <div className="order-invoice-actions">
                                     <div className="order-invoice-buttons">
                                         <button
                                             type="button"
@@ -552,7 +553,7 @@ export default function Orders() {
                                         </button>
                                         <button
                                             type="button"
-                                            className="btn btn-primary order-invoice-btn"
+                                            className="btn btn-outline order-invoice-btn order-invoice-btn--whatsapp"
                                             onClick={handleShareWhatsApp}
                                             disabled={Boolean(invoiceBusy)}
                                         >
@@ -560,10 +561,6 @@ export default function Orders() {
                                             {invoiceBusy === 'whatsapp' ? 'Preparing…' : 'Share Invoice on WhatsApp'}
                                         </button>
                                     </div>
-                                    <p className="order-modal-muted">
-                                        Download works even without a customer phone number. Sharing opens the
-                                        customer&apos;s WhatsApp chat — attach the downloaded PDF and send the message.
-                                    </p>
                                     {invoiceError && <div className="admin-alert order-status-feedback">{invoiceError}</div>}
                                     {invoiceMessage && <div className="order-status-success order-status-feedback">{invoiceMessage}</div>}
                                 </div>
