@@ -1,0 +1,205 @@
+/* ── Footer Settings form: grouped section cards, two-column fields ── */
+
+.footer-settings-form {
+    counter-reset: fs-section;
+    max-width: 980px;
+    margin: 0 auto 1.5rem;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--admin-space-3);
+}
+
+.footer-settings-section {
+    counter-increment: fs-section;
+    border-left: 3px solid var(--section-accent, var(--color-accent));
+}
+
+.footer-settings-section .admin-form-section-index {
+    background: var(--section-tint, var(--color-bg-secondary));
+    border: 1px solid var(--section-border, var(--color-border));
+    color: var(--section-accent, var(--color-text-primary));
+}
+
+.footer-settings-section .admin-form-section-index::before {
+    content: counter(fs-section);
+}
+
+/* One soft tint per group, all from the admin semantic tokens */
+.footer-settings-section--brand {
+    --section-accent: var(--admin-accent);
+    --section-tint: var(--admin-warning-bg);
+    --section-border: var(--admin-warning-border);
+}
+
+.footer-settings-section--contact {
+    --section-accent: var(--admin-success-text);
+    --section-tint: var(--admin-success-bg);
+    --section-border: var(--admin-success-border);
+}
+
+.footer-settings-section--social {
+    --section-accent: var(--admin-info-text);
+    --section-tint: var(--admin-info-bg);
+    --section-border: var(--admin-info-border);
+}
+
+.footer-settings-section--links {
+    --section-accent: var(--color-accent);
+    --section-tint: var(--admin-danger-bg);
+    --section-border: var(--admin-danger-border);
+}
+
+.footer-settings-section--newsletter {
+    --section-accent: var(--color-accent-hover);
+    --section-tint: var(--admin-warning-bg);
+    --section-border: var(--admin-warning-border);
+}
+
+.footer-settings-section--copyright {
+    --section-accent: var(--color-text-muted);
+    --section-tint: var(--color-bg-secondary);
+    --section-border: var(--color-border);
+}
+
+.footer-settings-section--advanced {
+    --section-accent: var(--color-text-muted);
+    --section-tint: var(--color-bg-secondary);
+    --section-border: var(--color-border);
+}
+
+/* Tighter fields inside the grouped form */
+.footer-settings-form .admin-field {
+    margin-bottom: 0;
+    /* Pack label+input at the top so a taller sibling (e.g. the logo
+       preview) does not stretch this field's input. */
+    align-content: start;
+}
+
+.footer-settings-form .admin-field input {
+    min-height: 40px;
+    border-radius: var(--admin-radius-md);
+}
+
+.footer-settings-form .admin-field textarea {
+    border-radius: var(--admin-radius-md);
+}
+
+.footer-settings-json {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.875rem;
+}
+
+/* Logo preview under the Logo URL field */
+.footer-settings-logo-preview {
+    display: flex;
+    align-items: center;
+    gap: var(--admin-space-3);
+    margin-top: var(--admin-space-1);
+    color: var(--color-text-secondary);
+    font-size: 0.8125rem;
+}
+
+.footer-settings-logo-preview img {
+    height: 40px;
+    max-width: 160px;
+    object-fit: contain;
+    padding: 4px;
+    background: var(--color-white);
+    border: 1px solid var(--color-border);
+    border-radius: var(--admin-radius-md);
+}
+
+/* Toggle rows (footer links / newsletter) with themed checkboxes */
+.footer-settings-toggle-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--admin-space-2);
+}
+
+.footer-setting-toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--admin-radius-md);
+    background: var(--color-bg-primary);
+    color: var(--color-text-primary);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color var(--admin-transition), border-color var(--admin-transition);
+}
+
+.footer-setting-toggle:hover {
+    background: var(--color-bg-secondary);
+}
+
+.footer-setting-toggle:has(input:not(:checked)) {
+    color: var(--color-text-secondary);
+    font-weight: 400;
+}
+
+.footer-setting-toggle input {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    display: inline-grid;
+    place-content: center;
+    border: 1.5px solid var(--color-border);
+    border-radius: 5px;
+    background: var(--color-white);
+    cursor: pointer;
+    transition: background-color var(--admin-transition), border-color var(--admin-transition);
+}
+
+.footer-setting-toggle input:hover {
+    border-color: var(--color-accent);
+}
+
+.footer-setting-toggle input:checked {
+    background: var(--admin-accent);
+    border-color: var(--admin-accent);
+}
+
+.footer-setting-toggle input:checked::after {
+    content: "";
+    width: 9px;
+    height: 5px;
+    border: solid var(--color-white);
+    border-width: 0 0 2px 2px;
+    transform: rotate(-45deg) translate(0.5px, -0.5px);
+}
+
+.footer-setting-toggle input:focus-visible {
+    outline: 2px solid var(--admin-focus-ring);
+    outline-offset: 2px;
+}
+
+/* Sticky save bar stays reachable on long forms, desktop and mobile */
+.footer-settings-form .admin-form-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin: 0;
+    padding: var(--admin-space-3) 0 0;
+    background: var(--color-white);
+}
+
+@media (max-width: 700px) {
+    .footer-settings-form {
+        padding: 14px;
+    }
+
+    .footer-settings-toggle-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .footer-settings-form .admin-form-actions .btn {
+        flex: 1;
+    }
+}
