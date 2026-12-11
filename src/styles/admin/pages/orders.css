@@ -39,17 +39,9 @@
     align-items: flex-end;
 }
 
-.order-toolbar .admin-search {
+.order-toolbar .admin-search-field {
     flex: 1 1 260px;
     max-width: 520px;
-}
-
-.order-toolbar .admin-search input {
-    /* Cancel the legacy .admin-toolbar input{flex:1;max-width:340px}: in this
-       column layout flex-basis:0% collapsed the box to ~18px tall. */
-    flex: none;
-    max-width: none;
-    height: 40px;
 }
 
 .order-filter {
@@ -67,8 +59,7 @@
     width: 196px;
 }
 
-.order-toolbar .order-filter label,
-.order-toolbar .admin-search label {
+.order-toolbar .order-filter label {
     font-size: .875rem;
     font-weight: 600;
     color: var(--color-text-secondary);
@@ -129,7 +120,7 @@
         width: 100%;
     }
 
-    .order-toolbar .admin-search {
+    .order-toolbar .admin-search-field {
         grid-column: 1 / -1;
         max-width: none;
     }

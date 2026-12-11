@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import PageHeader from '../../components/admin/PageHeader';
 import DataTable from '../../components/admin/DataTable/DataTable';
 import Pagination from '../../components/admin/Pagination/Pagination';
+import SearchField from '../../components/admin/SearchField';
 import { deleteProduct, deleteProducts, fetchProducts } from '../../services/productService';
 import { isProductAvailable } from '../../utils/stock';
 
@@ -261,20 +262,17 @@ export default function Products() {
                 rowActions={renderActions}
                 toolbar={(
                     <>
-                        <div className="admin-toolbar">
-                            <div className="admin-search">
-                                <label htmlFor="product-search">Search products</label>
-                                <input
-                                    id="product-search"
-                                    type="search"
-                                    value={search}
-                                    onChange={event => {
-                                        setPage(1);
-                                        setSearch(event.target.value);
-                                    }}
-                                    placeholder="Search by name, brand or fragrance family..."
-                                />
-                            </div>
+                        <div className="admin-toolbar products-toolbar">
+                            <SearchField
+                                id="product-search"
+                                label="Search products"
+                                value={search}
+                                placeholder="Search by name, brand or fragrance family..."
+                                onChange={(value) => {
+                                    setPage(1);
+                                    setSearch(value);
+                                }}
+                            />
                         </div>
                         {error && <div className="admin-alert">{error}</div>}
                         {notice && <div className="admin-alert admin-alert-success">{notice}</div>}

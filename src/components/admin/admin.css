@@ -631,23 +631,6 @@
     font-size: .72rem;
 }
 
-.admin-search {
-    display: flex;
-    flex-direction: column;
-    gap: var(--admin-space-1);
-    width: 100%;
-    max-width: 520px;
-}
-
-.admin-search label {
-    font-size: .75rem;
-    color: var(--color-text-secondary);
-}
-
-.admin-search input {
-    width: 100%;
-}
-
 .btn-small {
     padding: var(--admin-space-2) var(--admin-space-3);
     font-size: .72rem;
@@ -1663,79 +1646,6 @@
     margin-bottom: var(--admin-space-3);
 }
 
-.admin-data-table-search {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    flex: 1 1 320px;
-    min-width: min(100%, 280px);
-    max-width: 420px;
-}
-
-.admin-data-table-search > label {
-    color: var(--color-text-secondary);
-    font-size: 0.875rem;
-    font-weight: 600;
-}
-
-.admin-data-table-search > div {
-    position: relative;
-    display: flex;
-    align-items: center;
-}
-
-.admin-data-table-search .admin-search-icon {
-    position: absolute;
-    left: 12px;
-    display: inline-flex;
-    color: var(--color-text-muted);
-    pointer-events: none;
-}
-
-.admin-data-table-search input {
-    width: 100%;
-    height: 40px;
-    padding: 0 40px 0 36px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--admin-radius-md);
-    background: var(--color-bg-primary);
-    color: var(--color-text-primary);
-    font: inherit;
-    font-size: 0.875rem;
-    outline: none;
-    transition: border-color var(--admin-transition), box-shadow var(--admin-transition);
-}
-
-.admin-data-table-search input:focus-visible {
-    outline: 2px solid var(--admin-focus-ring);
-    border-color: var(--color-accent);
-}
-
-.admin-data-table-search .admin-search-clear {
-    position: absolute;
-    right: 4px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    padding: 0;
-    border: 0;
-    border-radius: var(--admin-radius-sm);
-    background: transparent;
-    color: var(--color-text-secondary);
-    cursor: pointer;
-}
-
-.admin-data-table-search .admin-search-clear:hover {
-    background: var(--color-bg-secondary);
-    color: var(--color-text-primary);
-}
-
-.admin-data-table-search .admin-search-clear:focus-visible {
-    outline: 2px solid var(--admin-focus-ring);
-}
-
 .admin-toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -1744,6 +1654,12 @@
     /* Inside the data-table toolbar row it must not carry the standalone
        bottom margin — that lifted the status select 12px above the row. */
     margin-bottom: 0;
+}
+
+/* Search-only toolbars (Products) grow so the shared SearchField can too. */
+.products-toolbar {
+    flex: 1 1 auto;
+    min-width: 0;
 }
 
 .admin-toolbar label {
@@ -1776,6 +1692,100 @@
    margin that shifted the Customers status select above the other controls. */
 .admin-toolbar .admin-field {
     margin-bottom: 0;
+}
+
+/* ── Shared SearchField (DataTable, Orders, Returns, Products) ── */
+.admin-search-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1 1 320px;
+    min-width: min(100%, 260px);
+    max-width: 460px;
+}
+
+.admin-search-field > label {
+    color: var(--color-text-secondary);
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.admin-search-field-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.admin-search-field-icon {
+    position: absolute;
+    left: 12px;
+    display: inline-flex;
+    color: var(--color-text-muted);
+    pointer-events: none;
+}
+
+/* Placed after .admin-toolbar input so the 40px themed box wins inside
+   toolbars too (the legacy rule caps width at 340px with flex:1). */
+.admin-search-field-box input {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+    height: 40px;
+    padding: 0 40px 0 36px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--admin-radius-md);
+    background: var(--color-bg-primary);
+    color: var(--color-text-primary);
+    font: inherit;
+    font-size: 0.875rem;
+    outline: none;
+    transition: border-color var(--admin-transition), box-shadow var(--admin-transition);
+}
+
+.admin-search-field-box input:hover {
+    border-color: var(--color-accent);
+}
+
+.admin-search-field-box input:focus-visible {
+    outline: 2px solid var(--admin-focus-ring);
+    border-color: var(--color-accent);
+}
+
+.admin-search-field-clear {
+    position: absolute;
+    right: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--admin-radius-sm);
+    background: transparent;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+}
+
+.admin-search-field-clear:hover {
+    background: var(--color-bg-secondary);
+    color: var(--color-text-primary);
+}
+
+.admin-search-field-clear:focus-visible {
+    outline: 2px solid var(--admin-focus-ring);
+}
+
+/* Mobile toolbars stack vertically (.admin-toolbar becomes a column), where
+   the field's flex-basis would size its HEIGHT (320px of dead space under
+   the input on Products). Size by content and stretch full width instead. */
+@media (max-width: 700px) {
+    .admin-toolbar .admin-search-field {
+        flex: none;
+        width: 100%;
+        max-width: none;
+    }
 }
 
 /* Themed select chevron (used with .admin-select-wrap markup). */

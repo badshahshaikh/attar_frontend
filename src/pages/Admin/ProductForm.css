@@ -1,0 +1,123 @@
+/* ── Create/Edit product form: grouped section cards, tighter spacing ── */
+
+.product-form-page .admin-ai-product {
+    max-width: 980px;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 14px 16px;
+    margin-bottom: var(--admin-space-3);
+}
+
+.product-form {
+    counter-reset: pf-section;
+    max-width: 980px;
+    margin: 0 auto 1.5rem;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--admin-space-3);
+}
+
+.product-form-section {
+    counter-increment: pf-section;
+    border-left: 3px solid var(--section-accent, var(--color-accent));
+}
+
+.product-form-section .admin-form-section-index {
+    background: var(--section-tint, var(--color-bg-secondary));
+    border: 1px solid var(--section-border, var(--color-border));
+    color: var(--section-accent, var(--color-text-primary));
+}
+
+.product-form-section .admin-form-section-index::before {
+    content: counter(pf-section);
+}
+
+/* One soft tint per group, all from the admin semantic tokens */
+.product-form-section--basic {
+    --section-accent: var(--admin-accent);
+    --section-tint: var(--admin-warning-bg);
+    --section-border: var(--admin-warning-border);
+}
+
+.product-form-section--pricing {
+    --section-accent: var(--admin-success-text);
+    --section-tint: var(--admin-success-bg);
+    --section-border: var(--admin-success-border);
+}
+
+.product-form-section--description {
+    --section-accent: var(--admin-info-text);
+    --section-tint: var(--admin-info-bg);
+    --section-border: var(--admin-info-border);
+}
+
+.product-form-section--fragrance {
+    --section-accent: var(--color-accent);
+    --section-tint: var(--admin-danger-bg);
+    --section-border: var(--admin-danger-border);
+}
+
+.product-form-section--media {
+    --section-accent: var(--admin-success-text);
+    --section-tint: var(--admin-success-bg);
+    --section-border: var(--admin-success-border);
+}
+
+.product-form-section--visibility {
+    --section-accent: var(--color-accent-hover);
+    --section-tint: var(--admin-warning-bg);
+    --section-border: var(--admin-warning-border);
+}
+
+.product-form-section--advanced {
+    --section-accent: var(--color-text-muted);
+    --section-tint: var(--color-bg-secondary);
+    --section-border: var(--color-border);
+}
+
+/* Tighter fields inside the grouped form */
+.product-form .admin-field {
+    margin-bottom: 0;
+}
+
+.product-form .admin-field input,
+.product-form .admin-field select {
+    min-height: 40px;
+    border-radius: var(--admin-radius-md);
+}
+
+.product-form .admin-field textarea {
+    border-radius: var(--admin-radius-md);
+}
+
+.product-form-image-ai {
+    display: flex;
+    flex-direction: column;
+    gap: var(--admin-space-2);
+    margin-bottom: var(--admin-space-3);
+}
+
+.product-form-image-ai .admin-field {
+    align-items: flex-start;
+}
+
+/* Sticky save bar stays reachable on long forms, desktop and mobile */
+.product-form .admin-form-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin: 0;
+    padding: var(--admin-space-3) 0 0;
+    background: var(--color-white);
+}
+
+@media (max-width: 700px) {
+    .product-form {
+        padding: 14px;
+    }
+
+    .product-form .admin-form-actions .btn {
+        flex: 1;
+    }
+}

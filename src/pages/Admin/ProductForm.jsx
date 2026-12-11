@@ -6,6 +6,7 @@ import ImageUpload from '../../components/admin/ImageUpload';
 import PageHeader from '../../components/admin/PageHeader';
 import { useProductForm } from '../../features/products/hooks/useProductForm';
 import '../../styles/admin/shared/admin-shared.css';
+import './ProductForm.css';
 import { generateProductWithAI, generateProductImageWithAI } from '../../services/productService';
 
 // D:\attar_frontend\src\components\admin\admin.css
@@ -75,7 +76,7 @@ export default function ProductForm() {
 
 
     return (
-        <section className="admin-page">
+        <section className="admin-page product-form-page">
 
 
 
@@ -116,21 +117,26 @@ export default function ProductForm() {
                 </div>
             </div>
             {loading ? <div className="admin-state">Loading product...</div> : (
-                <form className="admin-form" onSubmit={(event) => handleSubmit(event, { pendingAiImage: aiImage })}>
+                <form className="admin-form product-form" onSubmit={(event) => handleSubmit(event, { pendingAiImage: aiImage })}>
                     <ProductFormFields values={values} onChange={setValues} />
-                    <div className="admin-field admin-field-wide">
-                        <span>Product image</span>
-                        <div className="admin-field admin-field-wide">
-                            <span>AI Product Image</span>
 
-                            <button
-                                type="button"
-                                className="btn btn-outline"
-                                onClick={handleAIImage}
-                                disabled={aiImageLoading || !values.name}
-                            >
-                                {aiImageLoading ? 'Generating images...' : '✦ Generate with AI'}
-                            </button>
+                    <section className="admin-form-section product-form-section product-form-section--media" aria-labelledby="product-section-image">
+                        <div className="admin-form-section-head">
+                            <span className="admin-form-section-index" aria-hidden="true" />
+                            <h3 id="product-section-image">Product image</h3>
+                        </div>
+                        <div className="product-form-image-ai">
+                            <div className="admin-field">
+                                <span>AI Product Image</span>
+                                <button
+                                    type="button"
+                                    className="btn btn-outline"
+                                    onClick={handleAIImage}
+                                    disabled={aiImageLoading || !values.name}
+                                >
+                                    {aiImageLoading ? 'Generating images...' : '✦ Generate with AI'}
+                                </button>
+                            </div>
 
                             {aiImage && (
                                 <div className="admin-ai-image-previews">
@@ -156,7 +162,7 @@ export default function ProductForm() {
                                     .filter((url, index, urls) => url && urls.indexOf(url) === index)
                             }))}
                         />
-                    </div>
+                    </section>
                     {error && <div className="admin-alert">{error}</div>}
                     <div className="admin-form-actions">
                         <Link className="btn btn-outline" to="/admin/products">Cancel</Link>

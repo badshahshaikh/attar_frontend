@@ -3,6 +3,7 @@ import { ChevronDown, FileText, MessageCircle } from 'lucide-react';
 import PageHeader from '../../components/admin/PageHeader';
 import DataTable from '../../components/admin/DataTable/DataTable';
 import Pagination from '../../components/admin/Pagination/Pagination';
+import SearchField from '../../components/admin/SearchField';
 import { fetchOrders, fetchOrderDetails, updateOrderStatus, downloadInvoice } from '../../services/adminOrderService';
 import {
     normalizeWhatsAppPhone,
@@ -408,19 +409,16 @@ export default function Orders() {
                     onRowClick={handleView}
                     toolbar={(
                         <div className="admin-toolbar order-toolbar">
-                            <div className="admin-search">
-                                <label htmlFor="order-search">Search orders</label>
-                                <input
-                                    id="order-search"
-                                    type="search"
-                                    value={search}
-                                    onChange={event => {
-                                        setPage(1);
-                                        setSearch(event.target.value);
-                                    }}
-                                    placeholder="Search by order number, name, email or phone..."
-                                />
-                            </div>
+                            <SearchField
+                                id="order-search"
+                                label="Search orders"
+                                value={search}
+                                placeholder="Search by order number, name, email or phone..."
+                                onChange={(value) => {
+                                    setPage(1);
+                                    setSearch(value);
+                                }}
+                            />
                             <div className="order-filter order-filter--status">
                                 <label htmlFor="order-status-filter">Order Status</label>
                                 <span className="order-select-wrap">

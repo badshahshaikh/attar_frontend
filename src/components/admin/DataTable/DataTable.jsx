@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import Pagination from '../Pagination/Pagination';
+import SearchField from '../SearchField';
 
 const getRowKey = (row, rowKey, index) => {
     if (typeof rowKey === 'function') return rowKey(row);
@@ -263,29 +264,13 @@ export default function DataTable({
             {(toolbar || toolbarEnd || typeof onSearchChange === 'function' || allowColumnVisibility) ? (
                 <div className="admin-data-table-toolbar">
                     {typeof onSearchChange === 'function' && (
-                        <div className="admin-data-table-search">
-                            <label htmlFor={`${ariaLabel.replace(/\s+/g, '-').toLowerCase()}-search`}>{searchLabel}</label>
-                            <div>
-                                <span className="admin-search-icon" aria-hidden="true"><Search size={16} /></span>
-                                <input
-                                    id={`${ariaLabel.replace(/\s+/g, '-').toLowerCase()}-search`}
-                                    type="search"
-                                    value={searchDraft}
-                                    placeholder={searchPlaceholder}
-                                    onChange={(event) => setSearchDraft(event.target.value)}
-                                />
-                                {searchDraft && (
-                                    <button
-                                        type="button"
-                                        className="admin-search-clear"
-                                        aria-label="Clear search"
-                                        onClick={() => setSearchDraft('')}
-                                    >
-                                        <X size={16} aria-hidden="true" />
-                                    </button>
-                                )}
-                            </div>
-                        </div>
+                        <SearchField
+                            id={`${ariaLabel.replace(/\s+/g, '-').toLowerCase()}-search`}
+                            label={searchLabel}
+                            value={searchDraft}
+                            placeholder={searchPlaceholder}
+                            onChange={setSearchDraft}
+                        />
                     )}
                     {toolbar}
                     {allowColumnVisibility && (

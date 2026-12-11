@@ -1,14 +1,5 @@
 import React, { useState, useEffect } from 'react';
 
-const textFields = [
-    ['name', 'Product name', true],
-    ['sku', 'SKU'],
-    ['fragranceType', 'Fragrance family'],
-    ['longevity', 'Longevity'],
-    ['description', 'Short description'],
-    ['fullDescription', 'Full description'],
-];
-
 export default function ProductFormFields({ values, onChange }) {
     const [brands, setBrands] = useState([]);
     const [categories, setCategories] = useState([]);
@@ -16,7 +7,6 @@ export default function ProductFormFields({ values, onChange }) {
     const isFragranceCategory =
         /attar|perfume|fragrance|essential oil/i.test(values.category || '') ||
         Boolean(values.fragranceType || values.topNotes || values.heartNotes || values.baseNotes);
-    
 
     useEffect(() => {
         const loadCatalog = async () => {
@@ -56,10 +46,7 @@ export default function ProductFormFields({ values, onChange }) {
      * formToProductPayload() can convert this into the existing
      * backend format:
      *
-     * {
-     *   "3ml": 180,
-     *   "6ml": 350
-     * }
+     * { "3ml": 180, "6ml": 350 }
      */
 
     const sizePricing = Array.isArray(values.sizePricing)
@@ -96,376 +83,310 @@ export default function ProductFormFields({ values, onChange }) {
         );
     };
 
+    const renderTextField = (name, label, { required = false, wide = false } = {}) => (
+        <label
+            key={name}
+            className={wide ? 'admin-field admin-field-wide' : 'admin-field'}
+        >
+            <span>
+                {label}
+                {required ? ' *' : ''}
+            </span>
+            <input
+                value={values[name] || ''}
+                onChange={(event) => update(name, event.target.value)}
+                required={required}
+            />
+        </label>
+    );
 
+    const renderDescriptionField = (name, label, rows) => (
+        <label key={name} className="admin-field admin-field-wide">
+            <span>{label}</span>
+            <textarea
+                rows={rows}
+                value={values[name] || ''}
+                onChange={(event) => update(name, event.target.value)}
+            />
+        </label>
+    );
+
+    const renderNumberField = (name, label, { required = false, min = '0', step = '1', max } = {}) => (
+        <label key={name} className="admin-field">
+            <span>
+                {label}
+                {required ? ' *' : ''}
+            </span>
+            <input
+                type="number"
+                min={min}
+                step={step}
+                max={max}
+                value={values[name] ?? ''}
+                onChange={(event) => update(name, event.target.value)}
+                required={required}
+            />
+        </label>
+    );
 
     return (
-        <div className="admin-form-grid">
+        <>
+            {/* ── Basic details ── */}
+            <section className="admin-form-section product-form-section product-form-section--basic" aria-labelledby="product-section-basic">
+                <div className="admin-form-section-head">
+                    <span className="admin-form-section-index" aria-hidden="true" />
+                    <h3 id="product-section-basic">Basic details</h3>
+                </div>
+                <div className="admin-form-section-grid">
+                    {renderTextField('name', 'Product name', { required: true, wide: true })}
 
-
-            {textFields
-                .filter(([name]) => isFragranceCategory || !['fragranceType', 'longevity'].includes(name))
-                .map(([name, label, required]) => {
-                const isDescription =
-                    name === 'description' ||
-                    name === 'fullDescription';
-
-                return (
-                    <label
-                        key={name}
-                        className={
-                            isDescription
-                                ? 'admin-field admin-field-wide'
-                                : 'admin-field'
-                        }
-                    >
-                        <span>
-                            {label}
-                            {required ? ' *' : ''}
-                        </span>
-
-                        {isDescription ? (
-                            <textarea
-                                rows={name === 'fullDescription' ? 5 : 3}
-                                value={values[name] || ''}
-                                onChange={(event) =>
-                                    update(name, event.target.value)
-                                }
-                                required={required}
-                            />
+                    <label className="admin-field">
+                        <span>Brand *</span>
+                        {loading ? (
+                            <select disabled>
+                                <option>Loading brands...</option>
+                            </select>
                         ) : (
-                            <input
-                                value={values[name] || ''}
-                                onChange={(event) =>
-                                    update(name, event.target.value)
-                                }
-                                required={required}
-                            />
+                            <select
+                                value={values.brand || ''}
+                                onChange={(event) => update('brand', event.target.value)}
+                                required
+                            >
+                                <option value="">Select brand</option>
+                                {brands.map((brand) => (
+                                    <option key={brand.id} value={brand.name}>
+                                        {brand.name}
+                                    </option>
+                                ))}
+                            </select>
                         )}
                     </label>
-                );
-            })}
 
-            {/* Brand */}
-            <label className="admin-field">
-                <span>Brand *</span>
-                {loading ? (
-                    <select disabled>
-                        <option>Loading brands...</option>
-                    </select>
-                ) : (
-                    <select
-                        value={values.brand || ''}
-                        onChange={(event) => update('brand', event.target.value)}
-                        required
-                    >
-                        <option value="">Select brand</option>
-                        {brands.map((brand) => (
-                            <option key={brand.id} value={brand.name}>
-                                {brand.name}
-                            </option>
-                        ))}
-                    </select>
-                )}
-            </label>
+                    <label className="admin-field">
+                        <span>Category</span>
+                        {loading ? (
+                            <select disabled>
+                                <option>Loading categories...</option>
+                            </select>
+                        ) : (
+                            <select
+                                value={values.category || 'Attar'}
+                                onChange={(event) => update('category', event.target.value)}
+                            >
+                                {categories.map((category) => (
+                                    <option key={category.id} value={category.name}>
+                                        {category.name}
+                                    </option>
+                                ))}
+                            </select>
+                        )}
+                    </label>
+                </div>
+            </section>
 
-            {/* Category */}
-            <label className="admin-field">
-                <span>Category</span>
-                {loading ? (
-                    <select disabled>
-                        <option>Loading categories...</option>
-                    </select>
-                ) : (
-                    <select
-                        value={values.category || 'Attar'}
-                        onChange={(event) => update('category', event.target.value)}
-                    >
-                        {categories.map((category) => (
-                            <option key={category.id} value={category.name}>
-                                {category.name}
-                            </option>
-                        ))}
-                    </select>
-                )}
-            </label>
+            {/* ── Pricing & stock ── */}
+            <section className="admin-form-section product-form-section product-form-section--pricing" aria-labelledby="product-section-pricing">
+                <div className="admin-form-section-head">
+                    <span className="admin-form-section-index" aria-hidden="true" />
+                    <h3 id="product-section-pricing">Pricing &amp; stock</h3>
+                </div>
+                <div className="admin-form-section-grid">
+                    {renderNumberField('price', 'Price (Rs.)', { required: true, step: '0.01' })}
+                    {renderNumberField('originalPrice', 'Original price (Rs.)', { step: '0.01' })}
+                    {renderNumberField('salePrice', 'Sale price (Rs.)', { step: '0.01' })}
+                    {renderNumberField('stockQuantity', 'Stock quantity', { step: '1' })}
+                    {renderNumberField('weight', 'Weight (kg)', { step: '0.001' })}
+                    {renderTextField('sku', 'SKU')}
+                </div>
+            </section>
 
-            {/* Price */}
-            <label className="admin-field">
-                <span>Price (Rs.) *</span>
-
-                <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={values.price ?? ''}
-                    onChange={(event) =>
-                        update('price', event.target.value)
-                    }
-                    required
-                />
-            </label>
-
-            <label className="admin-field">
-                <span>SKU</span>
-                <input value={values.sku || ''} onChange={(event) => update('sku', event.target.value)} />
-            </label>
-
-            <label className="admin-field">
-                <span>Sale price (Rs.)</span>
-                <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={values.salePrice ?? ''}
-                    onChange={(event) => update('salePrice', event.target.value)}
-                />
-            </label>
-
-            <label className="admin-field">
-                <span>Product status</span>
-                <select value={values.status || 'active'} onChange={(event) => update('status', event.target.value)}>
-                    <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
-                    <option value="draft">Draft</option>
-                </select>
-            </label>
-
-            <label className="admin-field">
-                <span>Weight (kg)</span>
-                <input
-                    type="number"
-                    min="0"
-                    step="0.001"
-                    value={values.weight ?? ''}
-                    onChange={(event) => update('weight', event.target.value)}
-                />
-            </label>
-
-            {/* Original Price */}
-            <label className="admin-field">
-                <span>Original price (Rs.)</span>
-
-                <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={values.originalPrice ?? ''}
-                    onChange={(event) =>
-                        update('originalPrice', event.target.value)
-                    }
-                />
-            </label>
-
-            {/* Stock */}
-            <label className="admin-field">
-                <span>Stock quantity</span>
-
-                <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={values.stockQuantity ?? ''}
-                    onChange={(event) =>
-                        update('stockQuantity', event.target.value)
-                    }
-                />
-            </label>
-
-            {/* Rating */}
-            <label className="admin-field">
-                <span>Rating</span>
-
-                <input
-                    type="number"
-                    min="0"
-                    max="5"
-                    step="0.1"
-                    value={values.rating ?? ''}
-                    onChange={(event) =>
-                        update('rating', event.target.value)
-                    }
-                />
-            </label>
-
-            {/* Reviews */}
-            <label className="admin-field">
-                <span>Review count</span>
-
-                <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={values.reviews ?? ''}
-                    onChange={(event) =>
-                        update('reviews', event.target.value)
-                    }
-                />
-            </label>
+            {/* ── Description ── */}
+            <section className="admin-form-section product-form-section product-form-section--description" aria-labelledby="product-section-description">
+                <div className="admin-form-section-head">
+                    <span className="admin-form-section-index" aria-hidden="true" />
+                    <h3 id="product-section-description">Description</h3>
+                </div>
+                <div className="admin-form-section-grid">
+                    {isFragranceCategory && renderTextField('fragranceType', 'Fragrance family')}
+                    {isFragranceCategory && renderTextField('longevity', 'Longevity')}
+                    {renderDescriptionField('description', 'Short description', 3)}
+                    {renderDescriptionField('fullDescription', 'Full description', 5)}
+                </div>
+            </section>
 
             {isFragranceCategory && (
-                <>
-            {/* =====================================================
-                SIZE & PRICING
-            ====================================================== */}
-            <div className="admin-field admin-field-wide">
-                <div className="admin-field-header">
-                    <span>Available Sizes & Pricing</span>
-
-                    <button
-                        type="button"
-                        className="admin-add-button"
-                        onClick={addSizePricing}
-                    >
-                        + Add Size
-                    </button>
-                </div>
-
-                {sizePricing.length === 0 ? (
-                    <div className="admin-empty-field">
-                        No sizes added yet.
+                <section className="admin-form-section product-form-section product-form-section--fragrance" aria-labelledby="product-section-fragrance">
+                    <div className="admin-form-section-head">
+                        <span className="admin-form-section-index" aria-hidden="true" />
+                        <h3 id="product-section-fragrance">Fragrance &amp; sizes</h3>
                     </div>
-                ) : (
-                    <div className="size-pricing-list">
-                        {sizePricing.map((item, index) => (
-                            <div className="size-pricing-row" key={index}>
-                                <div className="size-input-wrapper">
-                                    <input
-                                        type="number"
-                                        min="1"
-                                        step="1"
-                                        value={item.size || ''}
-                                        placeholder="3"
-                                        onChange={(event) =>
-                                            updateSizePricing(
-                                                index,
-                                                'size',
-                                                event.target.value
-                                            )
-                                        }
-                                    />
-                                    <span className="size-unit">ml</span>
-                                </div>
-
-                                <input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={item.price ?? ''}
-                                    placeholder="Price (Rs.)"
-                                    onChange={(event) =>
-                                        updateSizePricing(
-                                            index,
-                                            'price',
-                                            event.target.value
-                                        )
-                                    }
-                                />
+                    <div className="admin-form-section-grid">
+                        <div className="admin-field admin-field-wide">
+                            <div className="admin-field-header">
+                                <span>Available Sizes &amp; Pricing</span>
 
                                 <button
                                     type="button"
-                                    className="admin-remove-button"
-                                    onClick={() => removeSizePricing(index)}
-                                    aria-label={`Remove size ${item.size || index + 1}`}
+                                    className="admin-add-button"
+                                    onClick={addSizePricing}
                                 >
-                                    ×
+                                    + Add Size
                                 </button>
                             </div>
+
+                            {sizePricing.length === 0 ? (
+                                <div className="admin-empty-field">
+                                    No sizes added yet.
+                                </div>
+                            ) : (
+                                <div className="size-pricing-list">
+                                    {sizePricing.map((item, index) => (
+                                        <div className="size-pricing-row" key={index}>
+                                            <div className="size-input-wrapper">
+                                                <input
+                                                    type="number"
+                                                    min="1"
+                                                    step="1"
+                                                    value={item.size || ''}
+                                                    placeholder="3"
+                                                    onChange={(event) =>
+                                                        updateSizePricing(
+                                                            index,
+                                                            'size',
+                                                            event.target.value
+                                                        )
+                                                    }
+                                                />
+                                                <span className="size-unit">ml</span>
+                                            </div>
+
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                step="0.01"
+                                                value={item.price ?? ''}
+                                                placeholder="Price (Rs.)"
+                                                onChange={(event) =>
+                                                    updateSizePricing(
+                                                        index,
+                                                        'price',
+                                                        event.target.value
+                                                    )
+                                                }
+                                            />
+
+                                            <button
+                                                type="button"
+                                                className="admin-remove-button"
+                                                onClick={() => removeSizePricing(index)}
+                                                aria-label={`Remove size ${item.size || index + 1}`}
+                                            >
+                                                ×
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        {[
+                            ['topNotes', 'Top notes', 'Rose, Saffron'],
+                            ['heartNotes', 'Heart notes', 'Jasmine, Oud'],
+                            ['baseNotes', 'Base notes', 'Musk, Amber'],
+                        ].map(([name, label, placeholder]) => (
+                            <label key={name} className="admin-field">
+                                <span>{label}</span>
+                                <input
+                                    value={values[name] || ''}
+                                    onChange={(event) => update(name, event.target.value)}
+                                    placeholder={placeholder}
+                                />
+                            </label>
                         ))}
                     </div>
-                )}
-            </div>
-
-            {/* Top Notes */}
-            <label className="admin-field admin-field-wide">
-                <span>Top notes</span>
-
-                <input
-                    value={values.topNotes || ''}
-                    onChange={(event) =>
-                        update('topNotes', event.target.value)
-                    }
-                    placeholder="Rose, Saffron"
-                />
-            </label>
-
-            {/* Heart Notes */}
-            <label className="admin-field admin-field-wide">
-                <span>Heart notes</span>
-
-                <input
-                    value={values.heartNotes || ''}
-                    onChange={(event) =>
-                        update('heartNotes', event.target.value)
-                    }
-                    placeholder="Jasmine, Oud"
-                />
-            </label>
-
-            {/* Base Notes */}
-            <label className="admin-field admin-field-wide">
-                <span>Base notes</span>
-
-                <input
-                    value={values.baseNotes || ''}
-                    onChange={(event) =>
-                        update('baseNotes', event.target.value)
-                    }
-                    placeholder="Musk, Amber"
-                />
-            </label>
-                </>
+                </section>
             )}
 
-            {[
-                ['attributes', 'Category attributes (JSON)', 'Example: {"fabric":"Cotton","fit":"Regular"}', 5],
-                ['tags', 'Product tags (JSON)', 'Example: ["summer","casual"]', 3],
-                ['options', 'Product options (JSON)', 'Example: [{"name":"Size","values":["S","M","L"]}]', 5],
-                ['variants', 'Sellable variants (JSON)', 'Each variant stores its own SKU, price, stock and optionValues.', 10],
-                ['dimensions', 'Dimensions (JSON)', 'Example: {"length":10,"width":5,"height":3,"unit":"cm"}', 3],
-                ['seo', 'SEO metadata (JSON)', 'Example: {"title":"Product title","description":"..."}', 3],
-            ].map(([name, label, hint, rows]) => (
-                <label className="admin-field admin-field-wide" key={name}>
-                    <span>{label}</span>
-                    <textarea
-                        rows={rows}
-                        value={values[name] || ''}
-                        placeholder={hint}
-                        onChange={(event) => update(name, event.target.value)}
-                        spellCheck="false"
-                    />
-                    <small>{hint}</small>
-                </label>
-            ))}
+            {/* ── Visibility ── */}
+            <section className="admin-form-section product-form-section product-form-section--visibility" aria-labelledby="product-section-visibility">
+                <div className="admin-form-section-head">
+                    <span className="admin-form-section-index" aria-hidden="true" />
+                    <h3 id="product-section-visibility">Visibility</h3>
+                </div>
+                <div className="admin-form-section-grid">
+                    <label className="admin-field">
+                        <span>Product status</span>
+                        <select value={values.status || 'active'} onChange={(event) => update('status', event.target.value)}>
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                            <option value="draft">Draft</option>
+                        </select>
+                    </label>
 
-            {/* Product Status */}
-            {[
-                'inStock',
-                'isNew',
-                'isBestSeller',
-                'isExclusive',
-                'featured',
-            ].map((name) => (
-                <label className="admin-field" key={name}>
-                    <span>
-                        {name === 'inStock'
-                            ? 'In stock'
-                            : name.replace('is', 'Is ')}
-                    </span>
+                    {[
+                        'inStock',
+                        'isNew',
+                        'isBestSeller',
+                        'isExclusive',
+                        'featured',
+                    ].map((name) => (
+                        <label className="admin-field" key={name}>
+                            <span>
+                                {name === 'inStock'
+                                    ? 'In stock'
+                                    : name.replace('is', 'Is ')}
+                            </span>
 
-                    <select
-                        value={String(values[name])}
-                        onChange={(event) =>
-                            update(
-                                name,
-                                event.target.value === 'true'
-                            )
-                        }
-                    >
-                        <option value="true">Yes</option>
-                        <option value="false">No</option>
-                    </select>
-                </label>
-            ))}
-        </div>
+                            <select
+                                value={String(values[name])}
+                                onChange={(event) =>
+                                    update(
+                                        name,
+                                        event.target.value === 'true'
+                                    )
+                                }
+                            >
+                                <option value="true">Yes</option>
+                                <option value="false">No</option>
+                            </select>
+                        </label>
+                    ))}
+
+                    {renderNumberField('rating', 'Rating', { step: '0.1', max: '5' })}
+                    {renderNumberField('reviews', 'Review count', { step: '1' })}
+                </div>
+            </section>
+
+            {/* ── Advanced JSON ── */}
+            <section className="admin-form-section product-form-section product-form-section--advanced" aria-labelledby="product-section-advanced">
+                <div className="admin-form-section-head">
+                    <span className="admin-form-section-index" aria-hidden="true" />
+                    <h3 id="product-section-advanced">Advanced</h3>
+                    <span className="admin-field-hint">JSON fields — usually safe to leave empty</span>
+                </div>
+                <div className="admin-form-section-grid">
+                    {[
+                        ['attributes', 'Category attributes (JSON)', 'Example: {"fabric":"Cotton","fit":"Regular"}', 5],
+                        ['tags', 'Product tags (JSON)', 'Example: ["summer","casual"]', 3],
+                        ['options', 'Product options (JSON)', 'Example: [{"name":"Size","values":["S","M","L"]}]', 5],
+                        ['variants', 'Sellable variants (JSON)', 'Each variant stores its own SKU, price, stock and optionValues.', 10],
+                        ['dimensions', 'Dimensions (JSON)', 'Example: {"length":10,"width":5,"height":3,"unit":"cm"}', 3],
+                        ['seo', 'SEO metadata (JSON)', 'Example: {"title":"Product title","description":"..."}', 3],
+                    ].map(([name, label, hint, rows]) => (
+                        <label className="admin-field admin-field-wide" key={name}>
+                            <span>{label}</span>
+                            <textarea
+                                rows={rows}
+                                value={values[name] || ''}
+                                placeholder={hint}
+                                onChange={(event) => update(name, event.target.value)}
+                                spellCheck="false"
+                            />
+                            <small>{hint}</small>
+                        </label>
+                    ))}
+                </div>
+            </section>
+        </>
     );
 }
