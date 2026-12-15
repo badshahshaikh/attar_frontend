@@ -36,6 +36,8 @@ import './unit/tenant/orders-returns-tenant.test.js';
 import './integration/tenant/orders-returns-leak.test.js';
 import './unit/tenant/analytics-tenant.test.js';
 import './integration/tenant/analytics-leak.test.js';
+import './unit/tenant/auth-store-claim.test.js';
+import './unit/tenant/cors-tenant.test.js';
 import './unit/returns/return-inspection-stock.test.js';
 import './unit/returns/return-eligibility-refund.test.js';
 import './unit/orders/invoice-util.test.js';
