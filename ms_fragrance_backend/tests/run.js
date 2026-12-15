@@ -25,6 +25,8 @@ import './unit/migrations/migrate-returns.test.js';
 import './unit/tenant/migration-010.test.js';
 import './unit/tenant/resolve-tenant.test.js';
 import './unit/tenant/tenant-query.test.js';
+import './unit/tenant/settings-seo-tenant.test.js';
+import './integration/tenant/settings-seo-leak.test.js';
 import './unit/returns/return-inspection-stock.test.js';
 import './unit/returns/return-eligibility-refund.test.js';
 import './unit/orders/invoice-util.test.js';
