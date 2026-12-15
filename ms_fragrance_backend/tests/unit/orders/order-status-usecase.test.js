@@ -77,7 +77,8 @@ function buildStatusRepository(rows = {}) {
         queries.push({ sql, values });
 
         if (/UPDATE public\.orders/.test(sql)) {
-            const id = values[values.length - 1];
+            // P0-07: values now end [...fields, id, storeId].
+            const id = values[values.length - 2];
             return { rows: existing[id] ? [{ id }] : [] };
         }
         if (/FROM public\.orders o[\s\S]*WHERE o\.id = \$1/.test(sql)) {
@@ -103,7 +104,7 @@ test('repository updates only the status column when paymentStatus is absent', a
     assert.ok(/status = \$1/.test(update.sql), 'status is bound as $1');
     assert.ok(!/payment_status/.test(update.sql), 'payment_status is NOT in the SET clause');
     assert.equal(update.values[0], 'shipped', 'the status value is a bind parameter');
-    assert.equal(update.values[update.values.length - 1], 7, 'the id is the final bind parameter');
+    assert.equal(update.values[update.values.length - 2], 7, 'the id is the second-final bind parameter (store_id is last, P0-07)');
 });
 
 test('repository updates only the payment_status column when status is absent', async () => {
@@ -165,10 +166,12 @@ test('findAllAdmin filters by status and payment_status independently (unchanged
     const result = await repository.findAllAdmin({ status: 'shipped', paymentStatus: 'paid', page: 1, limit: 10 });
 
     const listQuery = queries.find(q => /FROM public\.orders o[\s\S]*LIMIT/.test(q.sql));
-    assert.ok(/o\.status = \$1/.test(listQuery.sql), 'status filter is applied');
-    assert.ok(/o\.payment_status = \$2/.test(listQuery.sql), 'payment filter is applied and independent');
-    assert.deepEqual(listQuery.values.slice(0, 2), ['shipped', 'paid']);
-    assert.deepEqual(listQuery.values.slice(2), [10, 0], 'limit and offset follow the filters');
+    // P0-07: store_id (fallback 1) is $1, shifting the filters by one.
+    assert.ok(/o\.store_id = \$1/.test(listQuery.sql), 'store filter is applied first');
+    assert.ok(/o\.status = \$2/.test(listQuery.sql), 'status filter is applied');
+    assert.ok(/o\.payment_status = \$3/.test(listQuery.sql), 'payment filter is applied and independent');
+    assert.deepEqual(listQuery.values.slice(0, 3), [1, 'shipped', 'paid']);
+    assert.deepEqual(listQuery.values.slice(3), [10, 0], 'limit and offset follow the filters');
     assert.equal(result.total, 1);
 });
 
@@ -200,7 +203,7 @@ test('repository stamps delivered_at with a COALESCE chain so the first delivery
         'delivered_at is only written when it is currently NULL (a re-mark never moves the stamp)'
     );
     assert.ok(update.values.includes('2026-10-01T10:00:00.000Z'), 'the explicit date is a bind parameter');
-    assert.equal(update.values[update.values.length - 1], 7, 'the id remains the final bind parameter');
+    assert.equal(update.values[update.values.length - 2], 7, 'the id is second-final (store_id last, P0-07)');
 });
 
 test('repository auto-stamps delivered_at with NOW() when no explicit date is supplied', async () => {

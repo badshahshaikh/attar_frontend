@@ -190,7 +190,8 @@ test('manual-order customer lookup reuses by id and falls back to normalised pho
 
     assert.equal(customer.id, 9);
     assert.equal(calls.length, 2);
-    assert.deepEqual(calls[0].values, [7]);
-    assert.deepEqual(calls[1].values, ['9876543210']);
+    // P0-07: store_id appended as final param on both lookups (fallback 1).
+    assert.deepEqual(calls[0].values, [7, 1]);
+    assert.deepEqual(calls[1].values, ['9876543210', 1]);
     assert.match(calls[1].sql, /RIGHT\(REGEXP_REPLACE/);
 });

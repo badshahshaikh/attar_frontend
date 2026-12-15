@@ -23,8 +23,8 @@ function createCustomerOrderRepository({ query, withTransaction }) {
         // always read from the database, never from the request.
         async findProductsByIds(ids) {
             const result = await query(
-                'SELECT id, name, price, size_pricing, sizes, variants, status, in_stock, stock_quantity FROM public.products WHERE id = ANY($1::bigint[])',
-                [ids]
+                'SELECT id, name, price, size_pricing, sizes, variants, status, in_stock, stock_quantity FROM public.products WHERE id = ANY($1::bigint[]) AND store_id = $2',
+                [ids, currentStoreId()]
             );
             return result.rows;
         },
@@ -44,8 +44,8 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                 const byId = await query(
                     `SELECT id, full_name, email, phone
                      FROM public.users
-                     WHERE id = $1 AND role = 'customer'`,
-                    [id]
+                     WHERE id = $1 AND role = 'customer' AND store_id = $2`,
+                    [id, currentStoreId()]
                 );
                 if (byId.rows[0]) return byId.rows[0];
             }
@@ -58,9 +58,10 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                  FROM public.users
                  WHERE role = 'customer'
                    AND RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '', 'g'), 10) = $1
+                   AND store_id = $2
                  ORDER BY id ASC
                  LIMIT 1`,
-                [normalized]
+                [normalized, currentStoreId()]
             );
             return byPhone.rows[0] || null;
         },
@@ -69,10 +70,10 @@ function createCustomerOrderRepository({ query, withTransaction }) {
             try {
                 const result = await query(
                     `SELECT ${ORDER_COLUMNS} FROM public.orders
-                     WHERE user_id = $1
+                     WHERE user_id = $1 AND store_id = $2
                      ORDER BY created_at DESC
-                     LIMIT $2`,
-                    [userId, limit]
+                     LIMIT $3`,
+                    [userId, currentStoreId(), limit]
                 );
 
                 const orders = result.rows;
@@ -81,9 +82,9 @@ function createCustomerOrderRepository({ query, withTransaction }) {
 
                 const items = await query(
                     `SELECT ${ITEM_COLUMNS} FROM public.order_items
-                     WHERE order_id = ANY($1::bigint[])
+                     WHERE order_id = ANY($1::bigint[]) AND store_id = $2
                      ORDER BY id ASC`,
-                    [orders.map(order => order.id)]
+                    [orders.map(order => order.id), currentStoreId()]
                 );
 
                 return stitchItems(orders, items.rows);
@@ -95,9 +96,9 @@ function createCustomerOrderRepository({ query, withTransaction }) {
 
         async findByOrderNumber(userId, orderNumber) {
             const queryText = userId == null
-                ? `SELECT ${ORDER_COLUMNS} FROM public.orders WHERE user_id IS NULL AND order_number = $1`
-                : `SELECT ${ORDER_COLUMNS} FROM public.orders WHERE user_id = $1 AND order_number = $2`;
-            const params = userId == null ? [orderNumber] : [userId, orderNumber];
+                ? `SELECT ${ORDER_COLUMNS} FROM public.orders WHERE user_id IS NULL AND order_number = $1 AND store_id = $2`
+                : `SELECT ${ORDER_COLUMNS} FROM public.orders WHERE user_id = $1 AND order_number = $2 AND store_id = $3`;
+            const params = userId == null ? [orderNumber, currentStoreId()] : [userId, orderNumber, currentStoreId()];
 
             const result = await query(queryText, params);
             const order = result.rows[0];
@@ -105,8 +106,8 @@ function createCustomerOrderRepository({ query, withTransaction }) {
             if (!order) return null;
 
             const items = await query(
-                `SELECT ${ITEM_COLUMNS} FROM public.order_items WHERE order_id = $1 ORDER BY id ASC`,
-                [order.id]
+                `SELECT ${ITEM_COLUMNS} FROM public.order_items WHERE order_id = $1 AND store_id = $2 ORDER BY id ASC`,
+                [order.id, currentStoreId()]
             );
 
             return stitchItems([order], items.rows)[0];
@@ -121,15 +122,15 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                 const queryText = userId == null
                     ? `UPDATE public.orders
                           SET razorpay_order_id = $2, updated_at = NOW()
-                        WHERE user_id IS NULL AND order_number = $1
+                        WHERE user_id IS NULL AND order_number = $1 AND store_id = $3
                         RETURNING ${ORDER_COLUMNS}`
                     : `UPDATE public.orders
                           SET razorpay_order_id = $3, updated_at = NOW()
-                        WHERE user_id = $1 AND order_number = $2
+                        WHERE user_id = $1 AND order_number = $2 AND store_id = $4
                         RETURNING ${ORDER_COLUMNS}`;
                 const params = userId == null
-                    ? [orderNumber, razorpayOrderId]
-                    : [userId, orderNumber, razorpayOrderId];
+                    ? [orderNumber, razorpayOrderId, currentStoreId()]
+                    : [userId, orderNumber, razorpayOrderId, currentStoreId()];
 
                 const result = await query(queryText, params);
 
@@ -138,8 +139,8 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                 if (!order) return null;
 
                 const items = await query(
-                    `SELECT ${ITEM_COLUMNS} FROM public.order_items WHERE order_id = $1 ORDER BY id ASC`,
-                    [order.id]
+                    `SELECT ${ITEM_COLUMNS} FROM public.order_items WHERE order_id = $1 AND store_id = $2 ORDER BY id ASC`,
+                    [order.id, currentStoreId()]
                 );
 
                 return stitchItems([order], items.rows)[0];
@@ -149,11 +150,14 @@ function createCustomerOrderRepository({ query, withTransaction }) {
             }
         },
 
-        // Webhook lookup: no user session here, so match on the Razorpay
-        // order id we stored when the payment session was created.
+        // Webhook lookup: no user session (and no trustworthy tenant) here, so
+        // match on the Razorpay order id we stored when the payment session
+        // was created. The ORDER's store_id (selected here) is the tenant for
+        // everything downstream — never the request/ALS context. Items are
+        // scoped by that store.
         async findByRazorpayOrderId(razorpayOrderId) {
             const result = await query(
-                `SELECT ${ORDER_COLUMNS} FROM public.orders WHERE razorpay_order_id = $1`,
+                `SELECT ${ORDER_COLUMNS}, store_id FROM public.orders WHERE razorpay_order_id = $1`,
                 [razorpayOrderId]
             );
 
@@ -162,8 +166,8 @@ function createCustomerOrderRepository({ query, withTransaction }) {
             if (!order) return null;
 
             const items = await query(
-                `SELECT ${ITEM_COLUMNS} FROM public.order_items WHERE order_id = $1 ORDER BY id ASC`,
-                [order.id]
+                `SELECT ${ITEM_COLUMNS} FROM public.order_items WHERE order_id = $1 AND store_id = $2 ORDER BY id ASC`,
+                [order.id, order.store_id]
             );
 
             return stitchItems([order], items.rows)[0];
@@ -172,7 +176,11 @@ function createCustomerOrderRepository({ query, withTransaction }) {
         // Marks an order paid. Idempotent: paying an already-paid order is a
         // no-op returning the current row, so retries and duplicate webhooks
         // can never double-apply a payment.
-        async markPaid({ orderId, razorpayOrderId, razorpayPaymentId }) {
+        async markPaid({ orderId, razorpayOrderId, razorpayPaymentId, storeId }) {
+            // Webhook callers pass the resolved order's store_id (from
+            // findByRazorpayOrderId); checkout verification passes its scoped
+            // order's store. Absent that, fall back to the ALS store.
+            const resolvedStoreId = storeId ?? currentStoreId();
             try {
                 const result = await query(
                     `UPDATE public.orders
@@ -181,17 +189,17 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                             razorpay_order_id = COALESCE($2, razorpay_order_id),
                             razorpay_payment_id = $3,
                             updated_at = NOW()
-                      WHERE id = $1 AND payment_status <> 'paid'
+                      WHERE id = $1 AND payment_status <> 'paid' AND store_id = $4
                       RETURNING ${ORDER_COLUMNS}`,
-                    [orderId, razorpayOrderId || null, razorpayPaymentId]
+                    [orderId, razorpayOrderId || null, razorpayPaymentId, resolvedStoreId]
                 );
 
                 const order = result.rows[0];
 
                 if (!order) {
                     const current = await query(
-                        `SELECT ${ORDER_COLUMNS} FROM public.orders WHERE id = $1`,
-                        [orderId]
+                        `SELECT ${ORDER_COLUMNS} FROM public.orders WHERE id = $1 AND store_id = $2`,
+                        [orderId, resolvedStoreId]
                     );
 
                     if (current.rows[0]?.payment_status === 'paid') return current.rows[0];
@@ -200,8 +208,8 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                 }
 
                 const items = await query(
-                    `SELECT ${ITEM_COLUMNS} FROM public.order_items WHERE order_id = $1 ORDER BY id ASC`,
-                    [order.id]
+                    `SELECT ${ITEM_COLUMNS} FROM public.order_items WHERE order_id = $1 AND store_id = $2 ORDER BY id ASC`,
+                    [order.id, resolvedStoreId]
                 );
 
                 return stitchItems([order], items.rows)[0];
@@ -262,18 +270,19 @@ function createCustomerOrderRepository({ query, withTransaction }) {
         // deletion), so contact_* remains the fallback. Explicit columns only —
         // u.password_hash is never selected.
         async findAllAdmin({ search = '', status = '', paymentStatus = '', page = 1, limit = 50 } = {}) {
-            const conditions = [];
-            const values = [];
+            const values = [currentStoreId()];
+            const conditions = ['o.store_id = $1'];
 
             const term = String(search || '').trim();
             if (term) {
                 values.push(`%${term}%`);
-                conditions.push(`(o.order_number ILIKE $1
-                    OR u.full_name ILIKE $1
-                    OR u.email ILIKE $1
-                    OR u.phone ILIKE $1
-                    OR o.contact_name ILIKE $1
-                    OR o.contact_phone ILIKE $1)`);
+                const searchIndex = values.length;
+                conditions.push(`(o.order_number ILIKE $${searchIndex}
+                    OR u.full_name ILIKE $${searchIndex}
+                    OR u.email ILIKE $${searchIndex}
+                    OR u.phone ILIKE $${searchIndex}
+                    OR o.contact_name ILIKE $${searchIndex}
+                    OR o.contact_phone ILIKE $${searchIndex})`);
             }
 
             if (status) {
@@ -291,7 +300,7 @@ function createCustomerOrderRepository({ query, withTransaction }) {
             const countResult = await query(
                 `SELECT COUNT(*)::int AS total
                  FROM public.orders o
-                 LEFT JOIN public.users u ON u.id = o.user_id
+                 LEFT JOIN public.users u ON u.id = o.user_id AND u.store_id = o.store_id
                  ${where}`,
                 values
             );
@@ -306,7 +315,7 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                         o.delivered_at,
                         u.full_name, u.email, u.phone
                  FROM public.orders o
-                 LEFT JOIN public.users u ON u.id = o.user_id
+                 LEFT JOIN public.users u ON u.id = o.user_id AND u.store_id = o.store_id
                  ${where}
                  ORDER BY o.created_at DESC, o.id DESC
                  LIMIT $${limitIndex}
@@ -331,17 +340,17 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                         o.created_at, o.updated_at, o.delivered_at,
                         u.full_name, u.email, u.phone
                  FROM public.orders o
-                 LEFT JOIN public.users u ON u.id = o.user_id
-                 WHERE o.id = $1`,
-                [id]
+                 LEFT JOIN public.users u ON u.id = o.user_id AND u.store_id = o.store_id
+                 WHERE o.id = $1 AND o.store_id = $2`,
+                [id, currentStoreId()]
             );
 
             const order = result.rows[0];
             if (!order) return null;
 
             const items = await query(
-                `SELECT ${ITEM_COLUMNS} FROM public.order_items WHERE order_id = $1 ORDER BY id ASC`,
-                [id]
+                `SELECT ${ITEM_COLUMNS} FROM public.order_items WHERE order_id = $1 AND store_id = $2 ORDER BY id ASC`,
+                [id, currentStoreId()]
             );
 
             return stitchItems([order], items.rows)[0];
@@ -386,11 +395,12 @@ function createCustomerOrderRepository({ query, withTransaction }) {
 
             assignments.push('updated_at = NOW()');
             values.push(id);
+            values.push(currentStoreId());
 
             const result = await query(
                 `UPDATE public.orders
                     SET ${assignments.join(', ')}
-                  WHERE id = $${values.length}
+                  WHERE id = $${values.length - 1} AND store_id = $${values.length}
                   RETURNING id`,
                 values
             );
@@ -422,8 +432,8 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                     for (const line of lines) {
                         const needed = Number(line.quantity) || 0;
                         const locked = await client.query(
-                            `SELECT id, name, status, in_stock, stock_quantity, variants FROM public.products WHERE id = $1 FOR UPDATE`,
-                            [line.productId]
+                            `SELECT id, name, status, in_stock, stock_quantity, variants FROM public.products WHERE id = $1 AND store_id = $2 FOR UPDATE`,
+                            [line.productId, currentStoreId()]
                         );
                         const product = locked.rows[0];
 
@@ -468,9 +478,9 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                                             stock_quantity = $3,
                                             in_stock = $4,
                                             updated_at = NOW()
-                                      WHERE id = $1
+                                      WHERE id = $1 AND store_id = $5
                                       RETURNING in_stock`,
-                                    [line.productId, JSON.stringify(nextVariants), variantStock, hasStockedVariant]
+                                    [line.productId, JSON.stringify(nextVariants), variantStock, hasStockedVariant, currentStoreId()]
                                 );
                             }
                         } else {
@@ -479,9 +489,9 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                                     SET stock_quantity = stock_quantity - $2,
                                         in_stock = (stock_quantity - $2) > 0,
                                         updated_at = NOW()
-                                  WHERE id = $1 AND stock_quantity >= $2 AND in_stock = TRUE
+                                  WHERE id = $1 AND stock_quantity >= $2 AND in_stock = TRUE AND store_id = $3
                                   RETURNING stock_quantity`,
-                                [line.productId, needed]
+                                [line.productId, needed, currentStoreId()]
                             );
                         }
 
@@ -518,15 +528,15 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                             (order_number, user_id, status, subtotal, shipping, total,
                              contact_name, contact_phone, shipping_address, notes, source,
                              billing_address, discount, tax, payment_method, payment_reference,
-                             shipping_method, customer_note, payment_status)
-                         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12::jsonb,$13,$14,$15,$16,$17,$18,$19)
+                             shipping_method, customer_note, payment_status, store_id)
+                         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12::jsonb,$13,$14,$15,$16,$17,$18,$19,$20)
                          RETURNING ${ORDER_COLUMNS}`,
                         [
                             orderNumber, userId, status, subtotal, shipping, total,
                             contactName, contactPhone, JSON.stringify(address), notes, source,
                             billingAddress ? JSON.stringify(billingAddress) : null,
                             discount, tax, paymentMethod, paymentReference, shippingMethod,
-                            customerNote, paymentStatus,
+                            customerNote, paymentStatus, currentStoreId(),
                         ]
                     );
 
@@ -535,11 +545,12 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                     for (const line of lines) {
                         await client.query(
                             `INSERT INTO public.order_items
-                            (order_id, product_id, product_name, size, quantity, unit_price, line_total, variant_id, variant_snapshot)
-                             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)`,
+                            (order_id, product_id, product_name, size, quantity, unit_price, line_total, variant_id, variant_snapshot, store_id)
+                             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10)`,
                             [
                             order.id, line.productId, line.productName, line.size, line.quantity,
                             line.unitPrice, line.lineTotal, line.variantId, JSON.stringify(line.variantSnapshot),
+                            currentStoreId(),
                             ]
                         );
                     }
@@ -547,8 +558,8 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                     // Read the rows back so a freshly created order has exactly the
                     // same shape as one fetched from GET /orders.
                     const savedItems = await client.query(
-                        `SELECT ${ITEM_COLUMNS} FROM public.order_items WHERE order_id = $1 ORDER BY id ASC`,
-                        [order.id]
+                        `SELECT ${ITEM_COLUMNS} FROM public.order_items WHERE order_id = $1 AND store_id = $2 ORDER BY id ASC`,
+                        [order.id, currentStoreId()]
                     );
 
                     return stitchItems([order], savedItems.rows)[0];
