@@ -11,6 +11,7 @@ import { createContainer } from './composition/container.js';
 import { createCustomerContainer } from './modules/customer/customer.container.js';
 import { createPaymentWebhookRouter } from './modules/customer/payment-webhook.router.js';
 import { checkDatabaseConnection } from './shared/database/index.js';
+import resolveTenant from './shared/middleware/resolve-tenant.js';
 
 const app = express();
 if (process.env.VERCEL || process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
@@ -21,6 +22,10 @@ const uploadDir = config.uploads.directory;
 const customerContainer = createCustomerContainer();
 const paymentWebhook = createPaymentWebhookRouter(customerContainer.customerService, config.razorpay.webhookSecret);
 
+// Tenant resolution first (P0-03): attaches req.store + ALS context before
+// CORS/cookies. With TENANT_MODE=off this always resolves to store 1.
+// Webhook/health paths are exempt inside the middleware (fallback store).
+app.use(resolveTenant);
 app.use(cors(corsOptions));
 app.use(cookieParser());
 app.use(retryAfterForUnavailable);

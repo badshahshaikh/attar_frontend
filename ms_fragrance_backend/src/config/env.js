@@ -123,6 +123,13 @@ const config = Object.freeze({
         cacheTtlSeconds: parseInteger(process.env.ANALYTICS_CACHE_TTL_SECONDS, 60),
     }),
     cors: Object.freeze({ allowedOrigins, allowedOriginPatterns }),
+    // Multi-tenancy (P0-03): TENANT_MODE=off (default) resolves every request
+    // to the fallback store (store 1) with no domain lookup — behaviour is
+    // unchanged. TENANT_MODE=on enables Host/Origin domain resolution.
+    tenant: Object.freeze({
+        mode: process.env.TENANT_MODE === 'on' ? 'on' : 'off',
+        fallbackStoreId: parseInteger(process.env.TENANT_FALLBACK_STORE_ID, 1, { min: 1 }),
+    }),
     auth: Object.freeze({
         jwtSecret: process.env.JWT_SECRET,
         jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
