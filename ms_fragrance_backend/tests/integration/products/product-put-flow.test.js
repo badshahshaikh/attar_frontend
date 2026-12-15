@@ -25,7 +25,8 @@ test('useCase invokes the repository UPDATE with only provided fields followed b
     assert.equal(result.product.id, 42);
     assert.equal(calls.length, 2);
     assert.match(calls[1].sql, /^UPDATE products SET /);
-    assert.match(calls[1].sql, /WHERE id = \$10 RETURNING/);
+    // P0-05: store_id predicate appended after the id (fallback store 1 here).
+    assert.match(calls[1].sql, /WHERE id = \$10 AND store_id = \$11 RETURNING/);
     assert.deepEqual(calls[1].values, [
         'Verification Attar',
         'Surrati',
@@ -37,5 +38,6 @@ test('useCase invokes the repository UPDATE with only provided fields followed b
         '[]',
         '{}',
         42,
+        1,
     ]);
 });

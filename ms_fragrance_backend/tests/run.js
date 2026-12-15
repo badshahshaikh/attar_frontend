@@ -27,6 +27,8 @@ import './unit/tenant/resolve-tenant.test.js';
 import './unit/tenant/tenant-query.test.js';
 import './unit/tenant/settings-seo-tenant.test.js';
 import './integration/tenant/settings-seo-leak.test.js';
+import './unit/tenant/catalog-products-tenant.test.js';
+import './integration/tenant/catalog-leak.test.js';
 import './unit/returns/return-inspection-stock.test.js';
 import './unit/returns/return-eligibility-refund.test.js';
 import './unit/orders/invoice-util.test.js';

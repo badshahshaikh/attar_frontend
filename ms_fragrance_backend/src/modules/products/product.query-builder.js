@@ -1,8 +1,15 @@
 
 import { QueryBuilder } from '../../shared/database/query-builder.js';
 
-export function buildProductWhere(filters) {
+export function buildProductWhere(filters, storeId) {
     const builder = new QueryBuilder();
+
+    // Tenant scope first (P0-05): when the repository passes a store id it
+    // becomes $1 and shifts every later placeholder by one. Omitted (legacy
+    // direct callers/tests) keeps the previous where/values exactly.
+    if (storeId !== undefined) {
+        builder.add('store_id = ?', storeId);
+    }
 
     if (filters.includeInactive !== true) {
         builder.addRaw("status = 'active'");
