@@ -155,6 +155,9 @@ const Home = () => {
 
     return (
         <main className="home-page">
+            <script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify({"@context":"https://schema.org","@type":"Organization","name":"MS Fragrance","url":"https://msfragrance.in","description":"Pure attars and natural fragrances in India."})}} />
+            <h1>Pure Attars &amp; Natural Fragrances Online in India</h1>
+            <p>MS Fragrance offers pure attars and natural fragrances delivered across India.</p>
             <section
                 className="home-hero"
                 aria-label="Featured fragrance highlights"
