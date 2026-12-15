@@ -3,6 +3,14 @@ import assert from 'node:assert/strict';
 import { createUserRepository } from '../../../src/modules/auth/user.repository.js';
 import { createCustomerAddressRepository } from '../../../src/modules/customer/customer-address.repository.js';
 import { createCustomerOrderRepository } from '../../../src/modules/customer/customer-order.repository.js';
+import { mapCustomerUniqueViolation } from '../../../src/modules/users/unique-violation.js';
+
+test('unique-violation mapping recognises the composite store indexes (P0-11)', () => {
+    const email = mapCustomerUniqueViolation({ code: '23505', constraint: 'users_store_email_lower_uniq', detail: 'Key (store_id, lower(email))=(9, a@b.com) already exists.' });
+    assert.equal(email?.code, 'EMAIL_TAKEN');
+    const phone = mapCustomerUniqueViolation({ code: '23505', constraint: 'users_store_phone_uniq', detail: 'Key (store_id, phone_normalized)=(9, 9876543210) already exists.' });
+    assert.equal(phone?.code, 'PHONE_TAKEN');
+});
 import { runWithStore } from '../../../src/shared/database/tenant-context.js';
 
 // P0-06 (docs/MULTITENANT_P0_PLAN.md): user + address repositories and the
@@ -59,6 +67,8 @@ test('user writes are scoped and stamp store_id', async () => {
     assert.equal(userInsert.values.at(-1), 9);
     const addrInsert = calls.find((c) => c.text.includes('INSERT INTO public.addresses'));
     assert.match(addrInsert.text, /store_id/);
+    // P0-11: conflict target is the composite unique from migration 012.
+    assert.match(addrInsert.text, /ON CONFLICT \(store_id, user_id, address_type\) WHERE address_type IS NOT NULL/);
     assert.equal(addrInsert.values.at(-1), 9);
 
     await asStore(9, () => repo.updateCustomer(5, {

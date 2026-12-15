@@ -6,9 +6,11 @@ const PHONE_MESSAGE = 'A customer with this phone number already exists';
 /**
  * Maps a PostgreSQL unique-violation (23505) on the customer table to the same
  * 409 AppError the code-level duplicate checks throw. Both the human-readable
- * `detail` ("Key (email)=...") and the index/constraint name are inspected, so
- * the generated `users_phone_normalized_uniq` index and the expression index
- * `users_email_lower_uniq` are both recognised.
+ * `detail` ("Key (email)=...") and the index/constraint name are inspected via
+ * substring, so the legacy `users_phone_normalized_uniq` /
+ * `users_email_lower_uniq` indexes and their migration-012 composite
+ * replacements (`users_store_phone_uniq`, `users_store_email_lower_uniq`,
+ * whose details read "Key (store_id, ...)") are all recognised.
  *
  * Returns null when the error is not a 23505 or the offending field cannot be
  * identified, letting the caller rethrow the original error.
