@@ -225,11 +225,13 @@ test('user repository phone checks and searches handle formatted Indian phone nu
     await repository.findByPhone('+91 98765 43210');
     await repository.findAllCustomers({ search: '+91 98765 43210' });
 
-    assert.deepEqual(calls[0].values, ['9876543210']);
+    // P0-06: store_id (fallback 1 without tenant context) is now the first
+    // param of findAllCustomers and the second param of findByPhone.
+    assert.deepEqual(calls[0].values, ['9876543210', 1]);
     assert.match(calls[0].sql, /regexp_replace/i);
-    assert.deepEqual(calls[1].values, ['%+91 98765 43210%', '%919876543210%', '%9876543210%']);
+    assert.deepEqual(calls[1].values, [1, '%+91 98765 43210%', '%919876543210%', '%9876543210%']);
     assert.match(calls[1].sql, /regexp_replace/i);
-    assert.deepEqual(calls[2].values, ['%+91 98765 43210%', '%919876543210%', '%9876543210%', 50, 0]);
+    assert.deepEqual(calls[2].values, [1, '%+91 98765 43210%', '%919876543210%', '%9876543210%', 50, 0]);
 });
 
 test('CreateCustomerUseCase creates customer with hashed password', async () => {
