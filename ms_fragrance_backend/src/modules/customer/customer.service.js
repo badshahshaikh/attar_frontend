@@ -543,6 +543,9 @@ function createCustomerService({ addressRepository, orderRepository, razorpayKey
                 orderId: order.id,
                 razorpayOrderId: order.razorpay_order_id,
                 razorpayPaymentId: proof.razorpayPaymentId,
+                // Store resolved from the order itself (webhook path); when
+                // absent (checkout path) the repository falls back to ALS.
+                ...(order.store_id != null ? { storeId: order.store_id } : {}),
             });
 
             return toCamelOrder(paid || order);
@@ -560,6 +563,7 @@ function createCustomerService({ addressRepository, orderRepository, razorpayKey
                 orderId: order.id,
                 razorpayOrderId,
                 razorpayPaymentId,
+                ...(order.store_id != null ? { storeId: order.store_id } : {}),
             });
 
             return Boolean(paid);
@@ -574,6 +578,7 @@ function createCustomerService({ addressRepository, orderRepository, razorpayKey
                 orderId: order.id,
                 razorpayOrderId,
                 razorpayPaymentId,
+                ...(order.store_id != null ? { storeId: order.store_id } : {}),
             });
 
             if (!paid) {

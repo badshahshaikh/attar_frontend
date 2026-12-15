@@ -20,7 +20,7 @@ function buildRepository({ stockByProduct = {}, inStockByProduct = {} } = {}) {
         async query(sqlText, values = []) {
             events.push({ kind: 'client', sqlText, values });
 
-            if (/FROM public\.products WHERE id = \$1 FOR UPDATE/.test(sqlText)) {
+            if (/FROM public\.products WHERE id = \$1 AND store_id = \$2 FOR UPDATE/.test(sqlText)) {
                 const id = Number(values[0]);
                 return {
                     rows: [{
@@ -224,7 +224,7 @@ test('concurrent orders on the last unit: only one succeeds, stock never goes ne
 
     const client = {
         async query(sqlText, values = []) {
-            if (/FROM public\.products WHERE id = \$1 FOR UPDATE/.test(sqlText)) {
+            if (/FROM public\.products WHERE id = \$1 AND store_id = \$2 FOR UPDATE/.test(sqlText)) {
                 const id = Number(values[0]);
                 return { rows: [{ id, name: `Product ${id}`, in_stock: true, stock_quantity: stockByProduct[id] ?? 0 }] };
             }

@@ -1,5 +1,12 @@
 import { logger } from '../../shared/logging/logger.js';
 import AppError from '../../core/errors/AppError.js';
+import { config } from '../../config/env.js';
+import { getCurrentStoreId } from '../../shared/database/tenant-context.js';
+
+// Tenant scope (P0-07): current store from the ALS context set by
+// resolve-tenant (P0-03); outside a request falls back to store 1. Joins
+// also match store_id so a cross-store id guess can never stitch tenants.
+const currentStoreId = () => getCurrentStoreId() ?? config.tenant.fallbackStoreId;
 
 /**
  * returns.repository.js — Persistence for admin-managed returns.
@@ -26,19 +33,20 @@ function createReturnsRepository({ query, withTransaction }) {
         // (account + guest contact snapshot), mirroring the admin orders
         // search so admins find returns the same way they find orders.
         async findAllAdmin({ search = '', status = '', page = 1, limit = 20 } = {}) {
-            const conditions = [];
-            const values = [];
+            const values = [currentStoreId()];
+            const conditions = ['r.store_id = $1'];
 
             const term = String(search || '').trim();
             if (term) {
                 values.push(`%${term}%`);
-                conditions.push(`(r.return_number ILIKE $1
-                    OR o.order_number ILIKE $1
-                    OR u.full_name ILIKE $1
-                    OR u.email ILIKE $1
-                    OR u.phone ILIKE $1
-                    OR o.contact_name ILIKE $1
-                    OR o.contact_phone ILIKE $1)`);
+                const searchIndex = values.length;
+                conditions.push(`(r.return_number ILIKE $${searchIndex}
+                    OR o.order_number ILIKE $${searchIndex}
+                    OR u.full_name ILIKE $${searchIndex}
+                    OR u.email ILIKE $${searchIndex}
+                    OR u.phone ILIKE $${searchIndex}
+                    OR o.contact_name ILIKE $${searchIndex}
+                    OR o.contact_phone ILIKE $${searchIndex})`);
             }
 
             if (status) {
@@ -46,13 +54,13 @@ function createReturnsRepository({ query, withTransaction }) {
                 conditions.push(`r.status = $${values.length}`);
             }
 
-            const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+            const where = `WHERE ${conditions.join(' AND ')}`;
 
             const countResult = await query(
                 `SELECT COUNT(*)::int AS total
                    FROM public.returns r
-                   JOIN public.orders o ON o.id = r.order_id
-                   LEFT JOIN public.users u ON u.id = o.user_id
+                   JOIN public.orders o ON o.id = r.order_id AND o.store_id = r.store_id
+                   LEFT JOIN public.users u ON u.id = o.user_id AND u.store_id = o.store_id
                    ${where}`,
                 values
             );
@@ -60,9 +68,9 @@ function createReturnsRepository({ query, withTransaction }) {
             const result = await query(
                 `SELECT ${RETURN_COLUMNS}
                    FROM public.returns r
-                   JOIN public.orders o ON o.id = r.order_id
-                   LEFT JOIN public.users u ON u.id = o.user_id
-                   LEFT JOIN public.return_refunds rf ON rf.return_id = r.id
+                   JOIN public.orders o ON o.id = r.order_id AND o.store_id = r.store_id
+                   LEFT JOIN public.users u ON u.id = o.user_id AND u.store_id = o.store_id
+                   LEFT JOIN public.return_refunds rf ON rf.return_id = r.id AND rf.store_id = r.store_id
                    ${where}
                    ORDER BY r.created_at DESC, r.id DESC
                    LIMIT $${values.length + 1}
@@ -84,9 +92,9 @@ function createReturnsRepository({ query, withTransaction }) {
                         o.created_at, o.updated_at, o.delivered_at,
                         u.full_name, u.email, u.phone
                    FROM public.orders o
-                   LEFT JOIN public.users u ON u.id = o.user_id
-                  WHERE o.id = $1`,
-                [orderId]
+                   LEFT JOIN public.users u ON u.id = o.user_id AND u.store_id = o.store_id
+                  WHERE o.id = $1 AND o.store_id = $2`,
+                [orderId, currentStoreId()]
             );
 
             if (!result.rows[0]) return null;
@@ -95,19 +103,19 @@ function createReturnsRepository({ query, withTransaction }) {
                 `SELECT id, order_id, product_id, product_name, size,
                         quantity, unit_price, line_total, variant_id, variant_snapshot
                    FROM public.order_items
-                  WHERE order_id = $1
+                  WHERE order_id = $1 AND store_id = $2
                   ORDER BY id ASC`,
-                [orderId]
+                [orderId, currentStoreId()]
             );
 
             const returned = await query(
                 `SELECT ri.order_item_id,
                         COALESCE(SUM(ri.quantity), 0)::int AS returned_quantity
                    FROM public.return_items ri
-                   JOIN public.returns r ON r.id = ri.return_id
-                  WHERE r.order_id = $1 AND r.status <> 'rejected'
+                   JOIN public.returns r ON r.id = ri.return_id AND r.store_id = ri.store_id
+                  WHERE r.order_id = $1 AND r.store_id = $2 AND r.status <> 'rejected'
                   GROUP BY ri.order_item_id`,
-                [orderId]
+                [orderId, currentStoreId()]
             );
 
             return {
@@ -123,8 +131,8 @@ function createReturnsRepository({ query, withTransaction }) {
             const locked = await client.query(
                 `SELECT id, order_number, status, total, delivered_at
                    FROM public.orders
-                  WHERE id = $1 FOR UPDATE`,
-                [orderId]
+                  WHERE id = $1 AND store_id = $2 FOR UPDATE`,
+                [orderId, currentStoreId()]
             );
 
             if (!locked.rows[0]) return null;
@@ -133,19 +141,19 @@ function createReturnsRepository({ query, withTransaction }) {
                 `SELECT id, order_id, product_id, product_name, size,
                         quantity, unit_price, line_total, variant_id, variant_snapshot
                    FROM public.order_items
-                  WHERE order_id = $1
+                  WHERE order_id = $1 AND store_id = $2
                   ORDER BY id ASC`,
-                [orderId]
+                [orderId, currentStoreId()]
             );
 
             const returned = await client.query(
                 `SELECT ri.order_item_id,
                         COALESCE(SUM(ri.quantity), 0)::int AS returned_quantity
                    FROM public.return_items ri
-                   JOIN public.returns r ON r.id = ri.return_id
-                  WHERE r.order_id = $1 AND r.status <> 'rejected'
+                   JOIN public.returns r ON r.id = ri.return_id AND r.store_id = ri.store_id
+                  WHERE r.order_id = $1 AND r.store_id = $2 AND r.status <> 'rejected'
                   GROUP BY ri.order_item_id`,
-                [orderId]
+                [orderId, currentStoreId()]
             );
 
             return {
@@ -163,10 +171,10 @@ function createReturnsRepository({ query, withTransaction }) {
             const result = await query(
                 `SELECT ${RETURN_COLUMNS}
                    FROM public.returns r
-                   JOIN public.orders o ON o.id = r.order_id
-                   LEFT JOIN public.return_refunds rf ON rf.return_id = r.id
-                  WHERE r.id = $1`,
-                [id]
+                   JOIN public.orders o ON o.id = r.order_id AND o.store_id = r.store_id
+                   LEFT JOIN public.return_refunds rf ON rf.return_id = r.id AND rf.store_id = r.store_id
+                  WHERE r.id = $1 AND r.store_id = $2`,
+                [id, currentStoreId()]
             );
 
             const header = result.rows[0];
@@ -180,27 +188,27 @@ function createReturnsRepository({ query, withTransaction }) {
                         ri.stock_restored, ri.restored_at,
                         oi.quantity AS ordered_quantity
                    FROM public.return_items ri
-                   JOIN public.order_items oi ON oi.id = ri.order_item_id
-                  WHERE ri.return_id = $1
+                   JOIN public.order_items oi ON oi.id = ri.order_item_id AND oi.store_id = ri.store_id
+                  WHERE ri.return_id = $1 AND ri.store_id = $2
                   ORDER BY ri.id ASC`,
-                [id]
+                [id, currentStoreId()]
             );
 
             const history = await query(
                 `SELECT id, return_id, from_status, to_status,
                         changed_by_admin_id, changed_by_admin_name, note, created_at
                    FROM public.return_status_history
-                  WHERE return_id = $1
+                  WHERE return_id = $1 AND store_id = $2
                   ORDER BY created_at ASC, id ASC`,
-                [id]
+                [id, currentStoreId()]
             );
 
             const refund = await query(
                 `SELECT id, return_id, amount, refunded_at, method, reference,
                         recorded_by_admin_id, recorded_by_admin_name, created_at
                    FROM public.return_refunds
-                  WHERE return_id = $1`,
-                [id]
+                  WHERE return_id = $1 AND store_id = $2`,
+                [id, currentStoreId()]
             );
 
             const orderSnapshot = await query(
@@ -210,9 +218,9 @@ function createReturnsRepository({ query, withTransaction }) {
                         o.created_at, o.delivered_at,
                         u.full_name, u.email, u.phone
                    FROM public.orders o
-                   LEFT JOIN public.users u ON u.id = o.user_id
-                  WHERE o.id = $1`,
-                [header.order_id]
+                   LEFT JOIN public.users u ON u.id = o.user_id AND u.store_id = o.store_id
+                  WHERE o.id = $1 AND o.store_id = $2`,
+                [header.order_id, currentStoreId()]
             );
 
             const snapshot = orderSnapshot.rows[0] || null;
@@ -250,12 +258,12 @@ function createReturnsRepository({ query, withTransaction }) {
                 `INSERT INTO public.returns
                     (return_number, order_id, status, customer_reason, internal_notes,
                      unopened_confirmed, delivered_at_snapshot, days_after_delivery,
-                     created_by_admin_id, created_by_admin_name)
-                 VALUES ($1,$2,'requested',$3,$4,TRUE,$5,$6,$7,$8)
+                     created_by_admin_id, created_by_admin_name, store_id)
+                 VALUES ($1,$2,'requested',$3,$4,TRUE,$5,$6,$7,$8,$9)
                  RETURNING id`,
                 [
                     returnNumber, orderId, customerReason, internalNotes || null,
-                    deliveredAt, daysAfterDelivery, admin.id, admin.name,
+                    deliveredAt, daysAfterDelivery, admin.id, admin.name, currentStoreId(),
                 ]
             );
 
@@ -265,12 +273,12 @@ function createReturnsRepository({ query, withTransaction }) {
                 await client.query(
                     `INSERT INTO public.return_items
                         (return_id, order_item_id, product_id, product_name,
-                         size, quantity, unit_price, line_total, variant_id, variant_snapshot)
-                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)`,
+                         size, quantity, unit_price, line_total, variant_id, variant_snapshot, store_id)
+                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11)`,
                     [
                         returnId, line.orderItemId, line.productId, line.productName,
                         line.size, line.quantity, line.unitPrice, line.lineTotal,
-                        line.variantId, JSON.stringify(line.variantSnapshot || {}),
+                        line.variantId, JSON.stringify(line.variantSnapshot || {}), currentStoreId(),
                     ]
                 );
             }
@@ -278,9 +286,9 @@ function createReturnsRepository({ query, withTransaction }) {
             await client.query(
                 `INSERT INTO public.return_status_history
                     (return_id, from_status, to_status,
-                     changed_by_admin_id, changed_by_admin_name, note)
-                 VALUES ($1, NULL, 'requested', $2, $3, $4)`,
-                [returnId, admin.id, admin.name, 'Return created by admin']
+                     changed_by_admin_id, changed_by_admin_name, note, store_id)
+                 VALUES ($1, NULL, 'requested', $2, $3, $4, $5)`,
+                [returnId, admin.id, admin.name, 'Return created by admin', currentStoreId()]
             );
 
             return returnId;
@@ -293,9 +301,9 @@ function createReturnsRepository({ query, withTransaction }) {
             const updated = await client.query(
                 `UPDATE public.returns
                     SET status = $2, updated_at = NOW()
-                  WHERE id = $1 AND status = $3
+                  WHERE id = $1 AND status = $3 AND store_id = $4
                   RETURNING id, order_id, status`,
-                [returnId, toStatus, fromStatus]
+                [returnId, toStatus, fromStatus, currentStoreId()]
             );
 
             if (updated.rows.length === 0) return null;
@@ -303,9 +311,9 @@ function createReturnsRepository({ query, withTransaction }) {
             await client.query(
                 `INSERT INTO public.return_status_history
                     (return_id, from_status, to_status,
-                     changed_by_admin_id, changed_by_admin_name, note)
-                 VALUES ($1,$2,$3,$4,$5,$6)`,
-                [returnId, fromStatus, toStatus, admin.id, admin.name, note || null]
+                     changed_by_admin_id, changed_by_admin_name, note, store_id)
+                 VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+                [returnId, fromStatus, toStatus, admin.id, admin.name, note || null, currentStoreId()]
             );
 
             return updated.rows[0];
@@ -320,9 +328,9 @@ function createReturnsRepository({ query, withTransaction }) {
             const result = await client.query(
                 `UPDATE public.returns
                     SET inspected_at = NOW(), updated_at = NOW()
-                  WHERE id = $1 AND inspected_at IS NULL
+                  WHERE id = $1 AND inspected_at IS NULL AND store_id = $2
                   RETURNING id, inspected_at`,
-                [returnId]
+                [returnId, currentStoreId()]
             );
 
             return result.rows[0] || null;
@@ -343,8 +351,8 @@ function createReturnsRepository({ query, withTransaction }) {
             // Defensive gate: without a persisted confirmation there is no
             // lawful path to stock restoration.
             const guard = await client.query(
-                `SELECT inspected_at FROM public.returns WHERE id = $1 FOR UPDATE`,
-                [returnId]
+                `SELECT inspected_at FROM public.returns WHERE id = $1 AND store_id = $2 FOR UPDATE`,
+                [returnId, currentStoreId()]
             );
 
             if (!guard.rows[0] || !guard.rows[0].inspected_at) {
@@ -358,10 +366,10 @@ function createReturnsRepository({ query, withTransaction }) {
             const lines = await client.query(
                 `SELECT ri.id, ri.product_id, ri.quantity, ri.variant_id
                    FROM public.return_items ri
-                  WHERE ri.return_id = $1 AND ri.stock_restored = FALSE
+                  WHERE ri.return_id = $1 AND ri.stock_restored = FALSE AND ri.store_id = $2
                   ORDER BY ri.id ASC
                   FOR UPDATE`,
-                [returnId]
+                [returnId, currentStoreId()]
             );
 
             const restored = [];
@@ -370,8 +378,8 @@ function createReturnsRepository({ query, withTransaction }) {
                 const markDone = () => client.query(
                     `UPDATE public.return_items
                         SET stock_restored = TRUE, restored_at = NOW()
-                      WHERE id = $1 AND stock_restored = FALSE`,
-                    [line.id]
+                      WHERE id = $1 AND stock_restored = FALSE AND store_id = $2`,
+                    [line.id, currentStoreId()]
                 );
 
                 // Snapshot lines keep product_id NULL when the product was
@@ -382,8 +390,8 @@ function createReturnsRepository({ query, withTransaction }) {
                 }
 
                 const locked = await client.query(
-                    `SELECT id, in_stock, variants, stock_quantity FROM public.products WHERE id = $1 FOR UPDATE`,
-                    [line.product_id]
+                    `SELECT id, in_stock, variants, stock_quantity FROM public.products WHERE id = $1 AND store_id = $2 FOR UPDATE`,
+                    [line.product_id, currentStoreId()]
                 );
 
                 if (!locked.rows[0]) {
@@ -411,8 +419,8 @@ function createReturnsRepository({ query, withTransaction }) {
                                 stock_quantity = $3,
                                 in_stock = CASE WHEN in_stock = FALSE AND stock_quantity = 0 THEN $4 ELSE in_stock END,
                                 updated_at = NOW()
-                          WHERE id = $1`,
-                        [line.product_id, JSON.stringify(nextVariants), stockQuantity, stockQuantity > 0]
+                          WHERE id = $1 AND store_id = $5`,
+                        [line.product_id, JSON.stringify(nextVariants), stockQuantity, stockQuantity > 0, currentStoreId()]
                     );
                 } else {
                     await client.query(
@@ -423,8 +431,8 @@ function createReturnsRepository({ query, withTransaction }) {
                                     ELSE in_stock
                                 END,
                                 updated_at = NOW()
-                          WHERE id = $1`,
-                        [line.product_id, line.quantity]
+                          WHERE id = $1 AND store_id = $3`,
+                        [line.product_id, line.quantity, currentStoreId()]
                     );
                 }
 
@@ -440,8 +448,8 @@ function createReturnsRepository({ query, withTransaction }) {
             const result = await client.query(
                 `SELECT id, return_number, order_id, status, inspected_at
                    FROM public.returns
-                  WHERE id = $1 FOR UPDATE`,
-                [returnId]
+                  WHERE id = $1 AND store_id = $2 FOR UPDATE`,
+                [returnId, currentStoreId()]
             );
 
             return result.rows[0] || null;
@@ -452,8 +460,8 @@ function createReturnsRepository({ query, withTransaction }) {
             const result = await client.query(
                 `SELECT COALESCE(SUM(line_total), 0) AS total
                    FROM public.return_items
-                  WHERE return_id = $1`,
-                [returnId]
+                  WHERE return_id = $1 AND store_id = $2`,
+                [returnId, currentStoreId()]
             );
 
             return Number(result.rows[0]?.total || 0);
@@ -468,9 +476,9 @@ function createReturnsRepository({ query, withTransaction }) {
             const transitioned = await client.query(
                 `UPDATE public.returns
                     SET status = 'refunded', updated_at = NOW()
-                  WHERE id = $1 AND status = 'refund_pending'
+                  WHERE id = $1 AND status = 'refund_pending' AND store_id = $2
                   RETURNING id`,
-                [returnId]
+                [returnId, currentStoreId()]
             );
 
             if (transitioned.rows.length === 0) return null;
@@ -478,22 +486,22 @@ function createReturnsRepository({ query, withTransaction }) {
             const inserted = await client.query(
                 `INSERT INTO public.return_refunds
                     (return_id, amount, refunded_at, method, reference,
-                     recorded_by_admin_id, recorded_by_admin_name)
-                 VALUES ($1,$2,COALESCE($3, NOW()),$4,$5,$6,$7)
+                     recorded_by_admin_id, recorded_by_admin_name, store_id)
+                 VALUES ($1,$2,COALESCE($3, NOW()),$4,$5,$6,$7,$8)
                  RETURNING id, return_id, amount, refunded_at, method, reference,
                            recorded_by_admin_id, recorded_by_admin_name, created_at`,
                 [
                     returnId, amount, refundedAt || null, method, reference || null,
-                    admin.id, admin.name,
+                    admin.id, admin.name, currentStoreId(),
                 ]
             );
 
             await client.query(
                 `INSERT INTO public.return_status_history
                     (return_id, from_status, to_status,
-                     changed_by_admin_id, changed_by_admin_name, note)
-                 VALUES ($1,'refund_pending','refunded',$2,$3,$4)`,
-                [returnId, admin.id, admin.name, `Manual refund of ${amount} recorded (${method})`]
+                     changed_by_admin_id, changed_by_admin_name, note, store_id)
+                 VALUES ($1,'refund_pending','refunded',$2,$3,$4,$5)`,
+                [returnId, admin.id, admin.name, `Manual refund of ${amount} recorded (${method})`, currentStoreId()]
             );
 
             return inserted.rows[0];
@@ -507,9 +515,9 @@ function createReturnsRepository({ query, withTransaction }) {
                 `UPDATE public.orders
                     SET delivered_at = COALESCE(delivered_at, $2::timestamptz),
                         updated_at = NOW()
-                  WHERE id = $1
+                  WHERE id = $1 AND store_id = $3
                   RETURNING id, order_number, status, delivered_at`,
-                [orderId, deliveredAt || new Date().toISOString()]
+                [orderId, deliveredAt || new Date().toISOString(), currentStoreId()]
             );
 
             return result.rows[0] || null;
