@@ -51,7 +51,8 @@ test('successful analytics responses are cached by endpoint + normalized query +
     assert.deepEqual(second.body, first.body);
     assert.equal(
         buildCacheKey('summary', { b: 2, a: '  x  ' }),
-        'summary:{"a":"x","b":2}:admin'
+        // P0-08: store-prefixed key (fallback store 1 without an explicit id).
+        '1:summary:{"a":"x","b":2}:admin'
     );
 });
 
