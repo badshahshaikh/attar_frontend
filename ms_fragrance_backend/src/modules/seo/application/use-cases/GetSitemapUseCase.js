@@ -23,7 +23,10 @@ class GetSitemapUseCase {
         this.siteUrl = String(siteUrl || '').replace(/\/+$/, '');
     }
 
-    async execute() {
+    async execute(siteUrlOverride) {
+        // Per-request store domain (P0-10) wins; otherwise the configured
+        // siteUrl exactly as before.
+        const siteUrl = String(siteUrlOverride || '').replace(/\/+$/, '') || this.siteUrl;
         const urls = new Map();
 
         const addUrl = (loc, meta = {}) => {
@@ -39,7 +42,7 @@ class GetSitemapUseCase {
 
         const resolveLoc = (routePath, canonicalUrl) => {
             if (canonicalUrl && isValidUrl(canonicalUrl)) return canonicalUrl;
-            return `${this.siteUrl}${routePath}`;
+            return `${siteUrl}${routePath}`;
         };
 
         // SEO-managed public pages

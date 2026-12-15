@@ -1,7 +1,8 @@
 import { toAdminOrderDetail } from '../../order.mapper.js';
 import { generateInvoicePdf } from '../../invoice/invoice.generator.js';
-import { invoiceFilename } from '../../invoice/invoice.util.js';
+import { invoiceFilename, resolveInvoiceBranding } from '../../invoice/invoice.util.js';
 import { logger } from '../../../../shared/logging/logger.js';
+import { getCurrentStore } from '../../../../shared/database/tenant-context.js';
 
 /**
  * GenerateInvoiceUseCase - Builds the invoice PDF for an order.
@@ -29,9 +30,11 @@ class GenerateInvoiceUseCase {
             if (!row) return null;
 
             const order = toAdminOrderDetail(row);
-            const pdf = await this.invoiceGenerator(order);
+            // Branding from the resolved store (P0-10); store 1 keeps defaults.
+            const branding = resolveInvoiceBranding(getCurrentStore());
+            const pdf = await this.invoiceGenerator(order, branding);
 
-            return { pdf, filename: invoiceFilename(order.orderNumber) };
+            return { pdf, filename: invoiceFilename(order.orderNumber, branding.brandName) };
         } catch (error) {
             logger.error('[INVOICE_GENERATE_ERROR]', { orderId: id, errorMessage: error.message });
             throw error;

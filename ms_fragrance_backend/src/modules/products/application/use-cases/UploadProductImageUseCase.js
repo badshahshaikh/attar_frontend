@@ -3,6 +3,7 @@ import {
     optimizeProductImage,
     isAllowedMimeType,
 } from '../../../../shared/images/webp-optimizer.js';
+import { getCurrentStore } from '../../../../shared/database/tenant-context.js';
 
 /**
  * UploadProductImageUseCase - Business logic for uploading product images
@@ -45,9 +46,13 @@ class UploadProductImageUseCase {
             const optimized = await optimizeProductImage(file);
 
             const safeProductId = String(productId || 'new').replace(/[^a-zA-Z0-9_-]/g, '-');
+            // Per-store prefix (P0-10): stores/<slug>/... Existing objects
+            // keep their old keys and stay readable (no moves/renames); the
+            // storage adapter resolves any key in the bucket.
+            const storeSlug = String(getCurrentStore()?.slug || 'ms-fragrance').replace(/[^a-zA-Z0-9_-]/g, '-').toLowerCase() || 'ms-fragrance';
             const uploaded = await this.storage.uploadProductImage(
                 { buffer: optimized.buffer, mimetype: optimized.mimetype },
-                `products/product-${safeProductId}/image-${Date.now()}.${optimized.extension}`
+                `stores/${storeSlug}/products/product-${safeProductId}/image-${Date.now()}.${optimized.extension}`
             );
 
             if (!uploaded || !uploaded.path || !uploaded.url) {

@@ -3,6 +3,7 @@ import { logger } from '../../shared/logging/logger.js';
 import { normalizePhone } from '../../shared/phone.js';
 import { toCamelAddress, toCamelOrder } from './customer.mapper.js';
 import { createRazorpayClient, rupeesToPaise, verifyCheckoutSignature } from './razorpay.client.js';
+import { getCurrentStore } from '../../shared/database/tenant-context.js';
 
 // Mirrors the storefront checkout rule: free over 5000, otherwise a flat 150.
 const FREE_SHIPPING_THRESHOLD = 5000;
@@ -14,15 +15,17 @@ function pad(value) {
     return String(value).padStart(2, '0');
 }
 
-function buildOrderNumber(date = new Date()) {
+function buildOrderNumber(date = new Date(), prefix = 'MSF') {
     const stamp = [
         String(date.getFullYear()).slice(-2),
         pad(date.getMonth() + 1),
         pad(date.getDate()),
     ].join('');
     const suffix = Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'X');
+    // Store prefix (P0-10) from stores.order_prefix; sanitized, MSF default.
+    const cleanPrefix = String(prefix || 'MSF').replace(/[^A-Za-z0-9_-]/g, '').toUpperCase() || 'MSF';
 
-    return `MSF-${stamp}-${suffix}`;
+    return `${cleanPrefix}-${stamp}-${suffix}`;
 }
 
 function createCustomerService({ addressRepository, orderRepository, razorpayKeyId, razorpayKeySecret, razorpayClient }) {
@@ -202,7 +205,7 @@ function createCustomerService({ addressRepository, orderRepository, razorpayKey
         for (let attempt = 0; attempt < ORDER_NUMBER_ATTEMPTS; attempt += 1) {
             try {
                 const order = await orderRepository.create(userId, {
-                    orderNumber: buildOrderNumber(),
+                    orderNumber: buildOrderNumber(new Date(), getCurrentStore()?.order_prefix || 'MSF'),
                     address,
                     billingAddress,
                     contactName: contactName || address.fullName,

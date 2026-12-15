@@ -17,11 +17,11 @@ function truncate(text, max) {
     return sp > 0 ? cut.slice(0, sp) : cut;
 }
 
-function canonicalFor(p) {
+function canonicalFor(p, baseUrl = SITE.url) {
     try {
-        return new URL(p, SITE.url).href;
+        return new URL(p, baseUrl).href;
     } catch {
-        return SITE.url + p;
+        return baseUrl + p;
     }
 }
 
@@ -31,7 +31,7 @@ class GetSeoSettingsUseCase {
         this.getProductById = getProductById;
     }
 
-    async execute(routePath) {
+    async execute(routePath, { siteUrl } = {}) {
         try {
             if (!routePath || typeof routePath !== 'string') {
                 throw new Error('routePath is required');
@@ -67,7 +67,7 @@ class GetSeoSettingsUseCase {
                 if (this.getProductById) product = await this.getProductById(id);
             }
 
-            const defaults = this.buildDefaults(path, product);
+            const defaults = this.buildDefaults(path, product, siteUrl);
             return {
                 page_type: record?.page_type || defaults.page_type,
                 route_path: path,
@@ -93,8 +93,8 @@ class GetSeoSettingsUseCase {
         }
     }
 
-    buildDefaults(path, product) {
-        const url = canonicalFor(path);
+    buildDefaults(path, product, siteUrl) {
+        const url = canonicalFor(path, siteUrl || SITE.url);
         if (product) {
             const name = product.name || 'Product';
             const desc = product.description || product.full_description || '';

@@ -55,7 +55,11 @@ function candidateHosts(req) {
 
 async function lookupStoreByHostFromDb(host) {
     const result = await database.query(
-        `SELECT s.id, s.slug, s.name, s.status, sd.host
+        `SELECT s.id, s.slug, s.name, s.status, sd.host,
+                s.order_prefix, s.return_prefix, s.invoice_prefix,
+                (SELECT sd2.host FROM public.store_domains sd2
+                  WHERE sd2.store_id = s.id AND sd2.verified_at IS NOT NULL
+                  ORDER BY sd2.is_primary DESC, sd2.id ASC LIMIT 1) AS primary_host
            FROM public.store_domains sd
            JOIN public.stores s ON s.id = sd.store_id
           WHERE LOWER(sd.host) = $1 AND s.status = 'active'
@@ -64,7 +68,17 @@ async function lookupStoreByHostFromDb(host) {
     );
     const row = result.rows[0];
     if (!row) return null;
-    return { id: Number(row.id), slug: row.slug, name: row.name, status: row.status, host: row.host };
+    return {
+        id: Number(row.id),
+        slug: row.slug,
+        name: row.name,
+        status: row.status,
+        host: row.host,
+        primaryHost: row.primary_host || row.host,
+        order_prefix: row.order_prefix,
+        return_prefix: row.return_prefix,
+        invoice_prefix: row.invoice_prefix,
+    };
 }
 
 function createResolveTenantMiddleware({
@@ -75,7 +89,15 @@ function createResolveTenantMiddleware({
     now = Date.now,
 } = {}) {
     const tenantOn = mode === 'on';
-    const fallbackStore = Object.freeze({ id: Number(fallbackStoreId) || 1, slug: 'ms-fragrance' });
+    const fallbackStore = Object.freeze({
+        id: Number(fallbackStoreId) || 1,
+        slug: 'ms-fragrance',
+        name: 'MS Fragrance',
+        primaryHost: null,
+        order_prefix: 'MSF',
+        return_prefix: 'RMA',
+        invoice_prefix: 'INV',
+    });
     const cache = new Map();
 
     async function lookup(host) {

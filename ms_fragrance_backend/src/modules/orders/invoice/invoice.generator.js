@@ -84,13 +84,13 @@ function formatOrderDate(iso) {
  * @param {object} order - toAdminOrderDetail(orderRow) shape
  * @returns {Promise<Buffer>} A valid PDF document
  */
-function generateInvoicePdf(order) {
+function generateInvoicePdf(order, { brandName = BRAND_NAME, invoicePrefix } = {}) {
     return new Promise((resolve, reject) => {
         try {
             const doc = new PDFDocument({
                 size: PAGE.size,
                 margin: PAGE.margin,
-                info: { Title: `MS Fragrances Invoice ${order.orderNumber}`, Author: BRAND_NAME },
+                info: { Title: `${brandName} Invoice ${order.orderNumber}`, Author: brandName },
             });
 
             const fonts = registerFonts(doc);
@@ -104,7 +104,7 @@ function generateInvoicePdf(order) {
             const right = doc.page.width - PAGE.margin;
             let y = PAGE.margin;
 
-            const invoiceNo = invoiceNumberFor(order.orderNumber);
+            const invoiceNo = invoiceNumberFor(order.orderNumber, invoicePrefix);
             const dateText = formatOrderDate(order.orderDate);
 
             // ── Header: logo + brand wordmark left, INVOICE block right ──
@@ -119,15 +119,19 @@ function generateInvoicePdf(order) {
                     logoBottom = y + 40;
                 }
                 doc.font(fonts.bold).fontSize(13).fillColor(COLORS.brown)
-                    .text(BRAND_NAME, left, logoBottom);
-                doc.font(fonts.regular).fontSize(8).fillColor(COLORS.muted)
-                    .text('Premium Fragrances', left, logoBottom + 17, { characterSpacing: 2 });
+                    .text(brandName, left, logoBottom);
+                if (brandName === BRAND_NAME) {
+                    doc.font(fonts.regular).fontSize(8).fillColor(COLORS.muted)
+                        .text('Premium Fragrances', left, logoBottom + 17, { characterSpacing: 2 });
+                }
                 logoBottom += 30;
             } else {
                 doc.font(fonts.bold).fontSize(18).fillColor(COLORS.brown)
-                    .text(BRAND_NAME, left, y + 4);
-                doc.font(fonts.regular).fontSize(8).fillColor(COLORS.muted)
-                    .text('PREMIUM FRAGRANCES', left, y + 28, { characterSpacing: 2 });
+                    .text(brandName, left, y + 4);
+                if (brandName === BRAND_NAME) {
+                    doc.font(fonts.regular).fontSize(8).fillColor(COLORS.muted)
+                        .text('PREMIUM FRAGRANCES', left, y + 28, { characterSpacing: 2 });
+                }
                 logoBottom = y + 44;
             }
 
@@ -235,7 +239,7 @@ function generateInvoicePdf(order) {
             // page-break) and the totals/footer.
             const cursor = { y };
             drawItemsTable(doc, { fonts, order, left, right, contentWidth, cursor });
-            drawTotalsAndFooter(doc, { fonts, order, left, right, contentWidth, cursor });
+            drawTotalsAndFooter(doc, { fonts, order, left, right, contentWidth, cursor, brandName });
 
             doc.end();
         } catch (error) {
@@ -319,7 +323,7 @@ function drawItemsTable(doc, { fonts, order, left, right, contentWidth, cursor }
     });
 }
 
-function drawTotalsAndFooter(doc, { fonts, order, left, right, contentWidth, cursor }) {
+function drawTotalsAndFooter(doc, { fonts, order, left, right, contentWidth, cursor, brandName = BRAND_NAME }) {
     cursor.y += 18;
     // Keep the whole summary together — push to a fresh page if it won't fit.
     const summaryHeight = 24 * 3 + 44 + 20;
@@ -360,7 +364,7 @@ function drawTotalsAndFooter(doc, { fonts, order, left, right, contentWidth, cur
     doc.moveTo(left, cursor.y).lineTo(right, cursor.y).strokeColor(COLORS.goldSoft).lineWidth(0.75).stroke();
     cursor.y += 12;
     doc.font(fonts.bold).fontSize(11).fillColor(COLORS.brown)
-        .text('Thank you for choosing MS Fragrances.', left, cursor.y, { width: contentWidth, align: 'center' });
+        .text(`Thank you for choosing ${brandName}.`, left, cursor.y, { width: contentWidth, align: 'center' });
     cursor.y += 18;
     doc.font(fonts.regular).fontSize(8).fillColor(COLORS.muted)
         .text(
