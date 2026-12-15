@@ -1,8 +1,17 @@
 import { normalizePhone } from '../../shared/phone.js';
+import { config } from '../../config/env.js';
+import { getCurrentStoreId } from '../../shared/database/tenant-context.js';
 
 const CUSTOMER_COLUMNS = 'id, email, full_name, phone, alternate_phone, customer_notes, status, role, created_at, updated_at, last_login_at';
 const CUSTOMER_DETAIL_COLUMNS = 'u.id, u.email, u.full_name, u.phone, u.alternate_phone, u.customer_notes, u.status, u.role, u.created_at, u.updated_at, u.last_login_at';
 const CUSTOMER_ADDRESS_COLUMNS = 'id, address_type, label, full_name, phone, line1, line2, city, state, postal_code, country';
+
+// Tenant scope (P0-06): current store from the ALS context set by
+// resolve-tenant (P0-03); outside a request falls back to store 1. Email/
+// phone/username uniques stay global until migration 012 (P0-11), so the
+// same value in two stores still collides there — predicates here already
+// prevent cross-store reads/writes/claims.
+const currentStoreId = () => getCurrentStoreId() ?? config.tenant.fallbackStoreId;
 
 function createUserRepository({ query, withTransaction }) {
     const inTransaction = withTransaction || ((callback) => callback({ query }));
@@ -22,11 +31,11 @@ function createUserRepository({ query, withTransaction }) {
         // True upsert on (user_id, address_type): the existing row keeps its id
         // and created_at, only updated_at moves. The partial unique index
         // `addresses_one_admin_type` (migrations/002_customer_management.sql) is
-        // the conflict target.
+        // the conflict target (gains store_id in migration 012, P0-11).
         await client.query(
             `INSERT INTO public.addresses
-                (user_id, address_type, label, full_name, phone, line1, line2, city, state, postal_code, country)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                (user_id, address_type, label, full_name, phone, line1, line2, city, state, postal_code, country, store_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
              ON CONFLICT (user_id, address_type) WHERE address_type IS NOT NULL
              DO UPDATE SET
                 label = EXCLUDED.label,
@@ -39,7 +48,7 @@ function createUserRepository({ query, withTransaction }) {
                 postal_code = EXCLUDED.postal_code,
                 country = EXCLUDED.country,
                 updated_at = NOW()`,
-            [userId, type, label, ...values]
+            [userId, type, label, ...values, currentStoreId()]
         );
     }
 
@@ -49,20 +58,20 @@ function createUserRepository({ query, withTransaction }) {
         } else {
             await client.query(
                 `DELETE FROM public.addresses
-                 WHERE user_id = $1 AND address_type = $2`,
-                [userId, type]
+                 WHERE user_id = $1 AND address_type = $2 AND store_id = $3`,
+                [userId, type, currentStoreId()]
             );
         }
     }
 
     return {
         async findByUsernameOrEmail(username) {
-            const result = await query('SELECT * FROM users WHERE username = $1 OR email = $1', [username]);
+            const result = await query('SELECT * FROM users WHERE (username = $1 OR email = $1) AND store_id = $2', [username, currentStoreId()]);
             return result.rows[0] || null;
         },
 
         async findByEmail(email) {
-            const result = await query('SELECT * FROM users WHERE LOWER(email) = LOWER($1)', [email]);
+            const result = await query('SELECT * FROM users WHERE LOWER(email) = LOWER($1) AND store_id = $2', [email, currentStoreId()]);
             return result.rows[0] || null;
         },
 
@@ -77,9 +86,10 @@ function createUserRepository({ query, withTransaction }) {
                 `SELECT * FROM public.users
                  WHERE role = 'customer'
                    AND RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '', 'g'), 10) = $1
+                   AND store_id = $2
                  ORDER BY id ASC
                  LIMIT 1`,
-                [normalized]
+                [normalized, currentStoreId()]
             );
             return result.rows[0] || null;
         },
@@ -89,8 +99,8 @@ function createUserRepository({ query, withTransaction }) {
             return inTransaction(async (client) => {
                 const result = await client.query(
                     `INSERT INTO public.users
-                        (email, password_hash, role, full_name, phone, alternate_phone, customer_notes, status)
-                     VALUES ($1, $2, 'customer', $3, $4, $5, $6, $7)
+                        (email, password_hash, role, full_name, phone, alternate_phone, customer_notes, status, store_id)
+                     VALUES ($1, $2, 'customer', $3, $4, $5, $6, $7, $8)
                      RETURNING ${CUSTOMER_COLUMNS}`,
                     [
                         payload.email || null,
@@ -99,7 +109,8 @@ function createUserRepository({ query, withTransaction }) {
                         payload.phone,
                         payload.alternatePhone || null,
                         payload.notes || null,
-                        payload.status || 'active'
+                        payload.status || 'active',
+                        currentStoreId()
                     ]
                 );
                 const customer = result.rows[0];
@@ -119,7 +130,7 @@ function createUserRepository({ query, withTransaction }) {
                     `UPDATE public.users
                      SET full_name = $1, email = $2, phone = $3, alternate_phone = $4,
                          customer_notes = $5, status = $6, updated_at = NOW()
-                     WHERE id = $7 AND role = 'customer'
+                     WHERE id = $7 AND role = 'customer' AND store_id = $8
                      RETURNING ${CUSTOMER_COLUMNS}`,
                     [
                         payload.fullName,
@@ -128,7 +139,8 @@ function createUserRepository({ query, withTransaction }) {
                         payload.alternatePhone || null,
                         payload.notes || null,
                         payload.status,
-                        id
+                        id,
+                        currentStoreId()
                     ]
                 );
                 const customer = result.rows[0];
@@ -161,18 +173,18 @@ function createUserRepository({ query, withTransaction }) {
                             WHERE o.payment_status = 'paid' AND o.status <> 'cancelled'
                         ), 0)::numeric AS total_order_value
                  FROM public.users u
-                 LEFT JOIN public.orders o ON o.user_id = u.id
-                 WHERE u.id = $1 AND u.role = 'customer'
+                 LEFT JOIN public.orders o ON o.user_id = u.id AND o.store_id = u.store_id
+                 WHERE u.id = $1 AND u.role = 'customer' AND u.store_id = $2
                  GROUP BY u.id`,
-                [id]
+                [id, currentStoreId()]
             );
             const row = result.rows[0];
             if (!row) return null;
 
             const addresses = await query(
                 `SELECT ${CUSTOMER_ADDRESS_COLUMNS} FROM public.addresses
-                 WHERE user_id = $1 ORDER BY created_at DESC, id DESC`,
-                [id]
+                 WHERE user_id = $1 AND store_id = $2 ORDER BY created_at DESC, id DESC`,
+                [id, currentStoreId()]
             );
             const orders = await this.findCustomerOrders(id, { page: 1, limit: 10 });
             return {
@@ -189,22 +201,22 @@ function createUserRepository({ query, withTransaction }) {
         async findCustomerOrders(id, { page = 1, limit = 50 } = {}) {
             const countResult = await query(
                 `SELECT COUNT(*)::int AS total, COALESCE(SUM(total), 0)::numeric AS total_order_value
-                 FROM public.orders WHERE user_id = $1`,
-                [id]
+                 FROM public.orders WHERE user_id = $1 AND store_id = $2`,
+                [id, currentStoreId()]
             );
             const result = await query(
                 `SELECT id, order_number, status, payment_status, subtotal, shipping, total, created_at
-                 FROM public.orders WHERE user_id = $1
-                 ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3`,
-                [id, limit, (page - 1) * limit]
+                 FROM public.orders WHERE user_id = $1 AND store_id = $2
+                 ORDER BY created_at DESC, id DESC LIMIT $3 OFFSET $4`,
+                [id, currentStoreId(), limit, (page - 1) * limit]
             );
             return { rows: result.rows, ...countResult.rows[0] };
         },
 
         async findCustomerById(id) {
             const result = await query(
-                `SELECT ${CUSTOMER_COLUMNS} FROM users WHERE id = $1 AND role = 'customer'`,
-                [id]
+                `SELECT ${CUSTOMER_COLUMNS} FROM users WHERE id = $1 AND role = 'customer' AND store_id = $2`,
+                [id, currentStoreId()]
             );
             return result.rows[0] || null;
         },
@@ -213,8 +225,8 @@ function createUserRepository({ query, withTransaction }) {
         // profile response by accident.
         async findCustomerCredentialsById(id) {
             const result = await query(
-                `SELECT id, email, password_hash FROM users WHERE id = $1 AND role = 'customer'`,
-                [id]
+                `SELECT id, email, password_hash FROM users WHERE id = $1 AND role = 'customer' AND store_id = $2`,
+                [id, currentStoreId()]
             );
             return result.rows[0] || null;
         },
@@ -223,9 +235,9 @@ function createUserRepository({ query, withTransaction }) {
             const result = await query(
                 `UPDATE users
                  SET full_name = $1, phone = $2, updated_at = NOW()
-                 WHERE id = $3 AND role = 'customer'
+                 WHERE id = $3 AND role = 'customer' AND store_id = $4
                  RETURNING ${CUSTOMER_COLUMNS}`,
-                [fullName, phone, id]
+                [fullName, phone, id, currentStoreId()]
             );
             return result.rows[0] || null;
         },
@@ -233,34 +245,35 @@ function createUserRepository({ query, withTransaction }) {
         async updatePasswordHash(id, passwordHash) {
             const result = await query(
                 `UPDATE users SET password_hash = $1, updated_at = NOW()
-                 WHERE id = $2 AND role = 'customer' RETURNING id`,
-                [passwordHash, id]
+                 WHERE id = $2 AND role = 'customer' AND store_id = $3 RETURNING id`,
+                [passwordHash, id, currentStoreId()]
             );
             return result.rows[0] || null;
         },
 
         async touchLastLogin(id) {
-            await query('UPDATE users SET last_login_at = NOW() WHERE id = $1', [id]);
+            await query('UPDATE users SET last_login_at = NOW() WHERE id = $1 AND store_id = $2', [id, currentStoreId()]);
         },
 
         // Admin listing: paginated search across name/email/phone.
         // Selects only CUSTOMER_COLUMNS so password material can never leak.
         async findAllCustomers({ search = '', status = '', sortBy = 'createdAt', sortDirection = 'desc', page = 1, limit = 50 } = {}) {
-            const values = [];
-            const conditions = [`role = 'customer'`];
+            const values = [currentStoreId()];
+            const conditions = [`role = 'customer'`, 'store_id = $1'];
 
             const term = String(search || '').trim();
             if (term) {
                 values.push(`%${term}%`);
+                const searchIndex = values.length;
                 const digits = term.replace(/\D/g, '');
                 if (digits) {
                     const national = normalizePhone(term);
                     values.push(`%${digits}%`, `%${national}%`);
-                    conditions.push(`(full_name ILIKE $1 OR email ILIKE $1 OR phone ILIKE $1
-                        OR RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '', 'g'), 10) ILIKE $2
-                        OR RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '', 'g'), 10) ILIKE $3)`);
+                    conditions.push(`(full_name ILIKE $${searchIndex} OR email ILIKE $${searchIndex} OR phone ILIKE $${searchIndex}
+                        OR RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '', 'g'), 10) ILIKE $${searchIndex + 1}
+                        OR RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '', 'g'), 10) ILIKE $${searchIndex + 2})`);
                 } else {
-                    conditions.push('(full_name ILIKE $1 OR email ILIKE $1 OR phone ILIKE $1)');
+                    conditions.push(`(full_name ILIKE $${searchIndex} OR email ILIKE $${searchIndex} OR phone ILIKE $${searchIndex})`);
                 }
             }
             if (status) {

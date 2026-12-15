@@ -1,6 +1,12 @@
 import { logger } from '../../shared/logging/logger.js';
 import AppError from '../../core/errors/AppError.js';
 import { normalizePhone } from '../../shared/phone.js';
+import { config } from '../../config/env.js';
+import { getCurrentStoreId } from '../../shared/database/tenant-context.js';
+
+// Tenant scope (P0-06): only claimGuestOrders is scoped here; the rest of
+// this repository is retrofitted in P0-07.
+const currentStoreId = () => getCurrentStoreId() ?? config.tenant.fallbackStoreId;
 
 const ORDER_COLUMNS = `id, order_number, status, subtotal, shipping, total,
     contact_name, contact_phone, shipping_address, notes, source,
@@ -217,7 +223,7 @@ function createCustomerOrderRepository({ query, withTransaction }) {
             if (!cleanPhone && !cleanEmail) return 0;
 
             const conditions = [];
-            const values = [userId];
+            const values = [userId, currentStoreId()];
 
             if (cleanPhone) {
                 values.push(`%${cleanPhone}`);
@@ -236,6 +242,7 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                 UPDATE public.orders
                    SET user_id = $1, updated_at = NOW()
                  WHERE user_id IS NULL
+                   AND store_id = $2
                    AND (${conditions.join(' OR ')})
                 RETURNING id
             `;
