@@ -27,15 +27,14 @@ function createSettingsRepository({ query }) {
 
         async upsert(key, value) {
             try {
-                // NOTE: ON CONFLICT (setting_key) stays until migration 012
-                // replaces the global unique with (store_id, setting_key)
-                // (P0-11); until then a same-key row in another store would
-                // conflict — accepted in P0 single-store reality, tightened
-                // in P0-11 alongside the conflict-target change.
+                // Conflict target is migration 012's composite unique
+                // (store_id, setting_key) — deploy only after 012 is applied
+                // (see docs/MIGRATION_RUNBOOK_P0.md); the old global unique
+                // is dropped separately by 012b.
                 const result = await query(
                     `INSERT INTO website_settings (setting_key, setting_value, store_id, updated_at)
                      VALUES ($1, $2, $3, NOW())
-                     ON CONFLICT (setting_key)
+                     ON CONFLICT (store_id, setting_key)
                      DO UPDATE SET setting_value = $2, updated_at = NOW()
                      RETURNING setting_value`,
                     [key, value, currentStoreId()]

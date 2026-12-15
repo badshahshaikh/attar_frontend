@@ -37,6 +37,8 @@ test('settings upsert stamps store_id on insert', async () => {
 
     await asStore(9, () => repo.upsert('footer', { brand: { name: 'Other' } }));
     assert.match(calls[0].text, /INSERT INTO website_settings \(setting_key, setting_value, store_id, updated_at\)/);
+    // P0-11: conflict target is the composite unique from migration 012.
+    assert.match(calls[0].text, /ON CONFLICT \(store_id, setting_key\)/);
     assert.deepEqual(calls[0].values, ['footer', { brand: { name: 'Other' } }, 9]);
 });
 

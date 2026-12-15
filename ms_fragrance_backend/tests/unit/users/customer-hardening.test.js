@@ -145,7 +145,7 @@ const updateFields = {
     status: 'active'
 };
 
-test('address save is an upsert on (user_id, address_type), not delete + recreate', async () => {
+test('address save is an upsert on (store_id, user_id, address_type), not delete + recreate', async () => {
     const { repository, calls } = repositoryWithClient();
 
     await repository.updateCustomer(7, { ...updateFields, billingAddress: address });
@@ -153,7 +153,7 @@ test('address save is an upsert on (user_id, address_type), not delete + recreat
     const addressCalls = calls.filter(call => call.sql.includes('public.addresses'));
     assert.equal(addressCalls.length, 1);
     assert.match(addressCalls[0].sql, /INSERT INTO public\.addresses/);
-    assert.match(addressCalls[0].sql, /ON CONFLICT \(user_id, address_type\)/);
+    assert.match(addressCalls[0].sql, /ON CONFLICT \(store_id, user_id, address_type\)/);
     assert.match(addressCalls[0].sql, /DO UPDATE SET/);
     assert.doesNotMatch(addressCalls[0].sql, /DELETE/);
     // id/created_at are never in the SET list, so the row identity is kept.

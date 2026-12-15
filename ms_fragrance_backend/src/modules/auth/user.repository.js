@@ -28,15 +28,15 @@ function createUserRepository({ query, withTransaction }) {
             address.country || 'India'
         ];
 
-        // True upsert on (user_id, address_type): the existing row keeps its id
-        // and created_at, only updated_at moves. The partial unique index
-        // `addresses_one_admin_type` (migrations/002_customer_management.sql) is
-        // the conflict target (gains store_id in migration 012, P0-11).
+        // True upsert on (store_id, user_id, address_type): the existing row
+        // keeps its id and created_at, only updated_at moves. Conflict target
+        // is migration 012's composite partial unique — deploy only after
+        // 012 is applied (see docs/MIGRATION_RUNBOOK_P0.md).
         await client.query(
             `INSERT INTO public.addresses
                 (user_id, address_type, label, full_name, phone, line1, line2, city, state, postal_code, country, store_id)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-             ON CONFLICT (user_id, address_type) WHERE address_type IS NOT NULL
+             ON CONFLICT (store_id, user_id, address_type) WHERE address_type IS NOT NULL
              DO UPDATE SET
                 label = EXCLUDED.label,
                 full_name = EXCLUDED.full_name,
