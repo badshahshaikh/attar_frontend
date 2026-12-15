@@ -22,6 +22,7 @@ import './unit/orders/order-status-validator.test.js';
 import './unit/orders/order-status-usecase.test.js';
 import './unit/orders/order-status-controller.test.js';
 import './unit/migrations/migrate-returns.test.js';
+import './unit/tenant/migration-010.test.js';
 import './unit/returns/return-inspection-stock.test.js';
 import './unit/returns/return-eligibility-refund.test.js';
 import './unit/orders/invoice-util.test.js';
