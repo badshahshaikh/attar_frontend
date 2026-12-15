@@ -2,6 +2,7 @@ import { parseAnalyticsQuery } from './analytics.validator.js';
 import { resolveRange } from './date-range.js';
 import { logger } from '../../shared/logging/logger.js';
 import { createAnalyticsCache } from './analytics.cache.js';
+import { config } from '../../config/env.js';
 
 /**
  * Analytics controller — Presentation layer for the admin analytics endpoints.
@@ -25,10 +26,11 @@ function normalizeQueryValue(value) {
     return typeof value === 'string' ? value.trim() : value;
 }
 
-function buildCacheKey(endpoint, query) {
+function buildCacheKey(endpoint, query, storeId = config.tenant.fallbackStoreId) {
+    // Tenant first (P0-08): tenants must never share cached dashboards.
     // Routes are admin-only; keep that scope explicit in the key in case a
     // non-admin analytics endpoint is added later.
-    return `${endpoint}:${JSON.stringify(normalizeQueryValue(query || {}))}:admin`;
+    return `${storeId}:${endpoint}:${JSON.stringify(normalizeQueryValue(query || {}))}:admin`;
 }
 
 function createAnalyticsController({
@@ -56,7 +58,7 @@ function createAnalyticsController({
             throw error;
         }
 
-        const key = buildCacheKey(endpoint, req.query);
+        const key = buildCacheKey(endpoint, req.query, req.store?.id);
         const cached = cache.get(key);
         if (cached !== undefined) {
             return res.json(cached);

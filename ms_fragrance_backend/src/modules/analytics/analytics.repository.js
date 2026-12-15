@@ -1,4 +1,11 @@
 import { logger } from '../../shared/logging/logger.js';
+import { config } from '../../config/env.js';
+import { getCurrentStoreId } from '../../shared/database/tenant-context.js';
+
+// Tenant scope (P0-08): every aggregate is filtered by the ALS store
+// (appended last: window queries $3, no-window $1, threshold-only $2) and
+// joins also match store_id. The qualifying-order rule below is unchanged.
+const currentStoreId = () => getCurrentStoreId() ?? config.tenant.fallbackStoreId;
 
 /**
  * analytics.repository.js — Read-only aggregate queries for the admin
@@ -116,10 +123,10 @@ function createAnalyticsRepository({ query }) {
                     COUNT(*) FILTER (WHERE status = 'delivered')::int AS completed_orders,
                     COUNT(*) FILTER (WHERE status = 'cancelled')::int AS cancelled_orders
                 FROM public.orders
-                WHERE created_at >= $1 AND created_at < $2
+                WHERE created_at >= $1 AND created_at < $2 AND store_id = $3
             `;
             try {
-                const result = await query(sql, [from.toISOString(), to.toISOString()]);
+                const result = await query(sql, [from.toISOString(), to.toISOString(), currentStoreId()]);
                 const row = result.rows[0] || {};
                 return {
                     totalOrders: toNumber(row.total_orders),
@@ -173,37 +180,37 @@ function createAnalyticsRepository({ query }) {
                     (
                         SELECT COALESCE(SUM(oi.quantity), 0)::int
                         FROM public.order_items oi
-                        JOIN public.orders o2 ON o2.id = oi.order_id
-                        WHERE o2.created_at >= $1 AND o2.created_at < $2
+                        JOIN public.orders o2 ON o2.id = oi.order_id AND o2.store_id = oi.store_id
+                        WHERE o2.created_at >= $1 AND o2.created_at < $2 AND o2.store_id = $3
                           AND ${qualifyingOrderSql('o2')}
                     ) AS items_sold,
                     (
                         SELECT COALESCE(SUM(amount), 0)::numeric
                         FROM public.return_refunds
-                        WHERE refunded_at >= $1 AND refunded_at < $2
+                        WHERE refunded_at >= $1 AND refunded_at < $2 AND store_id = $3
                     ) AS refunds_total,
                     (
                         SELECT COUNT(*)::int
                         FROM public.users
                         WHERE role = 'customer'
-                          AND created_at >= $1 AND created_at < $2
+                          AND created_at >= $1 AND created_at < $2 AND store_id = $3
                     ) AS new_customers,
                     (
                         SELECT COUNT(DISTINCT order_id)::int
                         FROM public.returns
                         WHERE status IN ('received','refund_pending','refunded')
-                          AND created_at >= $1 AND created_at < $2
+                          AND created_at >= $1 AND created_at < $2 AND store_id = $3
                     ) AS returned_orders,
                     (
                         SELECT COUNT(*)::int
                         FROM public.return_refunds
-                        WHERE refunded_at >= $1 AND refunded_at < $2
+                        WHERE refunded_at >= $1 AND refunded_at < $2 AND store_id = $3
                     ) AS refunded_returns
                 FROM public.orders
-                WHERE created_at >= $1 AND created_at < $2
+                WHERE created_at >= $1 AND created_at < $2 AND store_id = $3
             `;
             try {
-                const result = await query(sql, [from.toISOString(), to.toISOString()]);
+                const result = await query(sql, [from.toISOString(), to.toISOString(), currentStoreId()]);
                 const row = result.rows[0] || {};
                 return {
                     orderCounts: {
@@ -246,16 +253,16 @@ function createAnalyticsRepository({ query }) {
                     (
                         SELECT COALESCE(SUM(oi.quantity), 0)::int
                         FROM public.order_items oi
-                        JOIN public.orders o2 ON o2.id = oi.order_id
-                        WHERE o2.created_at >= $1 AND o2.created_at < $2
+                        JOIN public.orders o2 ON o2.id = oi.order_id AND o2.store_id = oi.store_id
+                        WHERE o2.created_at >= $1 AND o2.created_at < $2 AND o2.store_id = $3
                           AND ${qualifyingOrderSql('o2')}
                     ) AS items_sold
                 FROM public.orders
-                WHERE created_at >= $1 AND created_at < $2
+                WHERE created_at >= $1 AND created_at < $2 AND store_id = $3
                   AND ${QUALIFYING_ORDER_SQL}
             `;
             try {
-                const result = await query(sql, [from.toISOString(), to.toISOString()]);
+                const result = await query(sql, [from.toISOString(), to.toISOString(), currentStoreId()]);
                 const row = result.rows[0] || {};
                 return {
                     grossRevenue: toNumber(row.gross_revenue),
@@ -273,10 +280,10 @@ function createAnalyticsRepository({ query }) {
             const sql = `
                 SELECT COALESCE(SUM(amount), 0)::numeric AS total
                 FROM public.return_refunds
-                WHERE refunded_at >= $1 AND refunded_at < $2
+                WHERE refunded_at >= $1 AND refunded_at < $2 AND store_id = $3
             `;
             try {
-                const result = await query(sql, [from.toISOString(), to.toISOString()]);
+                const result = await query(sql, [from.toISOString(), to.toISOString(), currentStoreId()]);
                 return toNumber(result.rows[0]?.total);
             } catch (error) {
                 logger.error('[ANALYTICS_REFUNDS_ERROR]', { errorMessage: error.message });
@@ -290,10 +297,10 @@ function createAnalyticsRepository({ query }) {
                 SELECT COUNT(*)::int AS total
                 FROM public.users
                 WHERE role = 'customer'
-                  AND created_at >= $1 AND created_at < $2
+                  AND created_at >= $1 AND created_at < $2 AND store_id = $3
             `;
             try {
-                const result = await query(sql, [from.toISOString(), to.toISOString()]);
+                const result = await query(sql, [from.toISOString(), to.toISOString(), currentStoreId()]);
                 return toNumber(result.rows[0]?.total);
             } catch (error) {
                 logger.error('[ANALYTICS_NEW_CUSTOMERS_ERROR]', { errorMessage: error.message });
@@ -305,11 +312,11 @@ function createAnalyticsRepository({ query }) {
         async getCatalogCounts() {
             const sql = `
                 SELECT
-                    (SELECT COUNT(*)::int FROM public.users WHERE role = 'customer') AS customers,
-                    (SELECT COUNT(*)::int FROM public.products) AS products
+                    (SELECT COUNT(*)::int FROM public.users WHERE role = 'customer' AND store_id = $1) AS customers,
+                    (SELECT COUNT(*)::int FROM public.products WHERE store_id = $1) AS products
             `;
             try {
-                const result = await query(sql, []);
+                const result = await query(sql, [currentStoreId()]);
                 const row = result.rows[0] || {};
                 return {
                     customers: toNumber(row.customers),
@@ -334,7 +341,7 @@ function createAnalyticsRepository({ query }) {
                         COALESCE(SUM(total), 0)::numeric AS gross_revenue,
                         COUNT(*)::int AS orders
                     FROM public.orders
-                    WHERE created_at >= $1 AND created_at < $2
+                    WHERE created_at >= $1 AND created_at < $2 AND store_id = $3
                       AND ${QUALIFYING_ORDER_SQL}
                     GROUP BY 1
                 ),
@@ -343,7 +350,7 @@ function createAnalyticsRepository({ query }) {
                         to_char(refunded_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS day,
                         COALESCE(SUM(amount), 0)::numeric AS refunds
                     FROM public.return_refunds
-                    WHERE refunded_at >= $1 AND refunded_at < $2
+                    WHERE refunded_at >= $1 AND refunded_at < $2 AND store_id = $3
                     GROUP BY 1
                 )
                 SELECT
@@ -357,7 +364,7 @@ function createAnalyticsRepository({ query }) {
                 ORDER BY day
             `;
             try {
-                const result = await query(sql, [from.toISOString(), to.toISOString()]);
+                const result = await query(sql, [from.toISOString(), to.toISOString(), currentStoreId()]);
                 return result.rows.map((row) => ({
                     day: row.day,
                     revenue: toNumber(row.gross_revenue ?? row.revenue),
@@ -377,12 +384,12 @@ function createAnalyticsRepository({ query }) {
             const sql = `
                 SELECT status, COUNT(*)::int AS count
                 FROM public.orders
-                WHERE created_at >= $1 AND created_at < $2
+                WHERE created_at >= $1 AND created_at < $2 AND store_id = $3
                 GROUP BY status
                 ORDER BY status
             `;
             try {
-                const result = await query(sql, [from.toISOString(), to.toISOString()]);
+                const result = await query(sql, [from.toISOString(), to.toISOString(), currentStoreId()]);
                 return result.rows.map((row) => ({
                     status: row.status,
                     count: toNumber(row.count),
@@ -404,12 +411,12 @@ function createAnalyticsRepository({ query }) {
                     COUNT(*)::int AS new
                 FROM public.users
                 WHERE role = 'customer'
-                  AND created_at >= $1 AND created_at < $2
+                  AND created_at >= $1 AND created_at < $2 AND store_id = $3
                 GROUP BY 1
                 ORDER BY 1
             `;
             try {
-                const result = await query(sql, [from.toISOString(), to.toISOString()]);
+                const result = await query(sql, [from.toISOString(), to.toISOString(), currentStoreId()]);
                 return result.rows.map((row) => ({ day: row.day, new: toNumber(row.new) }));
             } catch (error) {
                 logger.error('[ANALYTICS_NEW_CUSTOMERS_DAILY_ERROR]', { errorMessage: error.message });
@@ -426,7 +433,7 @@ function createAnalyticsRepository({ query }) {
                 WITH window_orders AS (
                     SELECT user_id, COUNT(*)::int AS in_window
                     FROM public.orders
-                    WHERE created_at >= $1 AND created_at < $2
+                    WHERE created_at >= $1 AND created_at < $2 AND store_id = $3
                       AND user_id IS NOT NULL
                       AND ${QUALIFYING_ORDER_SQL}
                     GROUP BY user_id
@@ -434,7 +441,7 @@ function createAnalyticsRepository({ query }) {
                 prior AS (
                     SELECT DISTINCT user_id
                     FROM public.orders
-                    WHERE created_at < $1
+                    WHERE created_at < $1 AND store_id = $3
                       AND user_id IS NOT NULL
                       AND ${QUALIFYING_ORDER_SQL}
                 )
@@ -446,7 +453,7 @@ function createAnalyticsRepository({ query }) {
                 LEFT JOIN prior p ON p.user_id = w.user_id
             `;
             try {
-                const result = await query(sql, [from.toISOString(), to.toISOString()]);
+                const result = await query(sql, [from.toISOString(), to.toISOString(), currentStoreId()]);
                 const row = result.rows[0] || {};
                 return {
                     buyers: toNumber(row.buyers),
@@ -468,16 +475,16 @@ function createAnalyticsRepository({ query }) {
                     COUNT(*)::int AS orders,
                     COALESCE(SUM(o.total), 0)::numeric AS revenue
                 FROM public.orders o
-                JOIN public.users u ON u.id = o.user_id
-                WHERE o.created_at >= $1 AND o.created_at < $2
+                JOIN public.users u ON u.id = o.user_id AND u.store_id = o.store_id
+                WHERE o.created_at >= $1 AND o.created_at < $2 AND o.store_id = $3
                   AND o.user_id IS NOT NULL
                   AND ${qualifyingOrderSql('o')}
                 GROUP BY o.user_id, u.full_name
                 ORDER BY orders DESC, revenue DESC, o.user_id ASC
-                LIMIT $3
+                LIMIT $4
             `;
             try {
-                const result = await query(sql, [from.toISOString(), to.toISOString(), limit]);
+                const result = await query(sql, [from.toISOString(), to.toISOString(), currentStoreId(), limit]);
                 return result.rows.map((row) => ({
                     customerId: Number(row.customer_id),
                     name: row.name || `Customer #${row.customer_id}`,
@@ -507,8 +514,8 @@ function createAnalyticsRepository({ query }) {
                         SUM(oi.quantity)::int AS quantity,
                         COALESCE(SUM(oi.line_total), 0)::numeric AS revenue
                     FROM public.order_items oi
-                    JOIN public.orders o ON o.id = oi.order_id
-                    WHERE o.created_at >= $1 AND o.created_at < $2
+                    JOIN public.orders o ON o.id = oi.order_id AND o.store_id = oi.store_id
+                    WHERE o.created_at >= $1 AND o.created_at < $2 AND o.store_id = $3
                       AND ${qualifyingOrderSql('o')}
                     GROUP BY oi.product_id
                 )
@@ -518,12 +525,12 @@ function createAnalyticsRepository({ query }) {
                     COALESCE(s.quantity, 0)::int AS quantity,
                     COALESCE(s.revenue, 0)::numeric AS revenue
                 FROM public.products p
-                FULL OUTER JOIN sales s ON s.product_id = p.id
+                FULL OUTER JOIN sales s ON s.product_id = p.id AND p.store_id = $3
                 ORDER BY quantity ${direction}, revenue ${revenueDirection}, product_id ASC NULLS LAST
-                LIMIT $3
+                LIMIT $4
             `;
             try {
-                const result = await query(sql, [from.toISOString(), to.toISOString(), limit]);
+                const result = await query(sql, [from.toISOString(), to.toISOString(), currentStoreId(), limit]);
                 return result.rows.map((row) => ({
                     productId: row.product_id === null ? null : Number(row.product_id),
                     name: row.name || 'Unknown',
@@ -544,15 +551,15 @@ function createAnalyticsRepository({ query }) {
                     SUM(oi.quantity)::int AS quantity,
                     COALESCE(SUM(oi.line_total), 0)::numeric AS revenue
                 FROM public.order_items oi
-                JOIN public.orders o ON o.id = oi.order_id
-                LEFT JOIN public.products p ON p.id = oi.product_id
-                WHERE o.created_at >= $1 AND o.created_at < $2
+                JOIN public.orders o ON o.id = oi.order_id AND o.store_id = oi.store_id
+                LEFT JOIN public.products p ON p.id = oi.product_id AND p.store_id = oi.store_id
+                WHERE o.created_at >= $1 AND o.created_at < $2 AND o.store_id = $3
                   AND ${qualifyingOrderSql('o')}
                 GROUP BY 1
                 ORDER BY quantity DESC, revenue DESC, category ASC
             `;
             try {
-                const result = await query(sql, [from.toISOString(), to.toISOString()]);
+                const result = await query(sql, [from.toISOString(), to.toISOString(), currentStoreId()]);
                 return result.rows.map((row) => ({
                     category: row.category || 'Uncategorized',
                     quantity: toNumber(row.quantity),
@@ -569,11 +576,11 @@ function createAnalyticsRepository({ query }) {
             const sql = `
                 SELECT id, name, stock_quantity, in_stock
                 FROM public.products
-                WHERE stock_quantity > 0 AND stock_quantity <= $1
+                WHERE stock_quantity > 0 AND stock_quantity <= $1 AND store_id = $2
                 ORDER BY stock_quantity ASC, id ASC
             `;
             try {
-                const result = await query(sql, [threshold]);
+                const result = await query(sql, [threshold, currentStoreId()]);
                 return result.rows.map((row) => ({
                     productId: Number(row.id),
                     name: row.name,
@@ -591,11 +598,11 @@ function createAnalyticsRepository({ query }) {
             const sql = `
                 SELECT id, name, stock_quantity, in_stock
                 FROM public.products
-                WHERE in_stock = false OR stock_quantity = 0
+                WHERE (in_stock = false OR stock_quantity = 0) AND store_id = $1
                 ORDER BY name ASC, id ASC
             `;
             try {
-                const result = await query(sql, []);
+                const result = await query(sql, [currentStoreId()]);
                 return result.rows.map((row) => ({
                     productId: Number(row.id),
                     name: row.name,
@@ -617,10 +624,10 @@ function createAnalyticsRepository({ query }) {
                     COALESCE(SUM(amount), 0)::numeric AS total,
                     COUNT(*)::int AS count
                 FROM public.return_refunds
-                WHERE refunded_at >= $1 AND refunded_at < $2
+                WHERE refunded_at >= $1 AND refunded_at < $2 AND store_id = $3
             `;
             try {
-                const result = await query(sql, [from.toISOString(), to.toISOString()]);
+                const result = await query(sql, [from.toISOString(), to.toISOString(), currentStoreId()]);
                 const row = result.rows[0] || {};
                 return { total: toNumber(row.total), count: toNumber(row.count) };
             } catch (error) {

@@ -28,9 +28,11 @@ test('top customers never selects password_hash and is limited by bind', async (
     await repository.getTopCustomers(FROM, TO, 10);
     const { sql, values } = queries[0];
     assert.ok(!/password_hash/.test(sql), 'no auth material selected');
-    assert.ok(/LIMIT \$3/.test(sql), 'limit is a bind parameter');
+    // P0-08: store_id (fallback 1) is $3, so limit moved to $4.
+    assert.ok(/LIMIT \$4/.test(sql), 'limit is a bind parameter');
     assert.ok(/ORDER BY orders DESC, revenue DESC/.test(sql), 'customers with the most orders rank first');
-    assert.equal(values[2], 10);
+    assert.equal(values[2], 1, 'store id is the third bind parameter');
+    assert.equal(values[3], 10);
 });
 
 test('joined queries qualify the qualifying-order status with the orders alias (no ambiguous status)', async () => {
@@ -112,7 +114,8 @@ test('daily revenue query groups sales and refunds independently for net reporti
     assert.ok(/FULL OUTER JOIN refunds_by_day/.test(sql), 'refund-only days remain visible');
     assert.ok(/gross_revenue/.test(sql) && /net_revenue/.test(sql), 'gross and net revenue are distinguished');
     assert.ok(/refunded_at AT TIME ZONE 'Asia\/Kolkata'/.test(sql), 'refund day uses business timezone');
-    assert.deepEqual(values, [FROM.toISOString(), TO.toISOString()]);
+    // P0-08: values are [from, to, storeId(fallback 1 without ALS context)].
+    assert.deepEqual(values, [FROM.toISOString(), TO.toISOString(), 1]);
 });
 
 test('refunds aggregate by refunded_at in the window', async () => {
@@ -121,5 +124,6 @@ test('refunds aggregate by refunded_at in the window', async () => {
     const { sql, values } = queries[0];
     assert.ok(/SUM\(amount\)/.test(sql), 'sums refund amount');
     assert.ok(/refunded_at >= \$1 AND refunded_at < \$2/.test(sql), 'window filter on refunded_at');
-    assert.deepEqual(values, [FROM.toISOString(), TO.toISOString()]);
+    // P0-08: trailing store_id bind (fallback 1 without ALS context).
+    assert.deepEqual(values, [FROM.toISOString(), TO.toISOString(), 1]);
 });
