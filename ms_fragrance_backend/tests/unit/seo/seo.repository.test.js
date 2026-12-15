@@ -114,7 +114,10 @@ test('insert returns the created row', async () => {
         seo_title: 'Shop',
     });
     assert.deepEqual(result, created);
-    assert.equal(pool.calls[0].values.length, 16);
+    // 16 payload fields + store_id stamp (P0-04 tenant scope; no ALS context
+    // in this test, so it falls back to store 1).
+    assert.equal(pool.calls[0].values.length, 17);
+    assert.equal(pool.calls[0].values.at(-1), 1);
 });
 
 test('updateByRoute updates fields and returns the row, or null when missing', async () => {
@@ -124,7 +127,9 @@ test('updateByRoute updates fields and returns the row, or null when missing', a
 
     const result = await repo.updateByRoute('/shop', { seo_title: 'New' });
     assert.deepEqual(result, updated);
-    assert.equal(pool.calls[0].values[pool.calls[0].values.length - 1], '/shop');
+    // Values end [...assignments, route_path, storeId] since P0-04.
+    assert.equal(pool.calls[0].values.at(-2), '/shop');
+    assert.equal(pool.calls[0].values.at(-1), 1);
 
     const pool2 = makeQuery({ updated: null });
     const repo2 = createSeoRepository({ query: pool2.query });

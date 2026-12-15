@@ -1,4 +1,10 @@
 import { logger } from '../../shared/logging/logger.js';
+import { config } from '../../config/env.js';
+import { getCurrentStoreId } from '../../shared/database/tenant-context.js';
+
+// Tenant scope (P0-04): current store from the ALS context set by
+// resolve-tenant (P0-03); outside a request falls back to store 1.
+const currentStoreId = () => getCurrentStoreId() ?? config.tenant.fallbackStoreId;
 
 const PUBLIC_FIELDS = [
     'page_type',
@@ -31,8 +37,8 @@ function createSeoRepository({ query }) {
         async getByRoute(route_path) {
             try {
                 const result = await query(
-                    'SELECT * FROM seo_settings WHERE route_path = $1',
-                    [route_path]
+                    'SELECT * FROM seo_settings WHERE route_path = $1 AND store_id = $2',
+                    [route_path, currentStoreId()]
                 );
                 if (result.rows.length === 0) return null;
                 return result.rows[0];
@@ -50,8 +56,8 @@ function createSeoRepository({ query }) {
                 const result = await query(
                     `SELECT ${PUBLIC_FIELDS.join(', ')}
                      FROM seo_settings
-                     WHERE route_path = $1 AND is_published = TRUE`,
-                    [route_path]
+                     WHERE route_path = $1 AND is_published = TRUE AND store_id = $2`,
+                    [route_path, currentStoreId()]
                 );
                 if (result.rows.length === 0) return null;
                 return publicRow(result.rows[0]);
@@ -68,9 +74,9 @@ function createSeoRepository({ query }) {
             try {
                 const result = await query(
                     `SELECT * FROM seo_settings
-                     WHERE page_type = 'product' AND product_id = $1 AND is_published = TRUE
+                     WHERE page_type = 'product' AND product_id = $1 AND is_published = TRUE AND store_id = $2
                      ORDER BY id DESC LIMIT 1`,
-                    [product_id]
+                    [product_id, currentStoreId()]
                 );
                 if (result.rows.length === 0) return null;
                 return result.rows[0];
@@ -88,7 +94,8 @@ function createSeoRepository({ query }) {
                 const result = await query(
                     `SELECT ${PUBLIC_FIELDS.join(', ')}, route_path, updated_at
                      FROM seo_settings
-                     WHERE is_published = TRUE`,
+                     WHERE is_published = TRUE AND store_id = $1`,
+                    [currentStoreId()]
                 );
                 return result.rows;
             } catch (error) {
@@ -99,7 +106,8 @@ function createSeoRepository({ query }) {
         async getAll() {
             try {
                 const result = await query(
-                    'SELECT * FROM seo_settings ORDER BY page_type, route_path'
+                    'SELECT * FROM seo_settings WHERE store_id = $1 ORDER BY page_type, route_path',
+                    [currentStoreId()]
                 );
                 return result.rows;
             } catch (error) {
@@ -126,8 +134,9 @@ function createSeoRepository({ query }) {
                     'structured_data',
                     'product_id',
                     'is_published',
+                    'store_id',
                 ];
-                const values = fields.map((f) => data[f]);
+                const values = fields.map((f) => (f === 'store_id' ? currentStoreId() : data[f]));
                 const placeholders = values
                     .map((_, i) => `$${i + 1}`)
                     .join(', ');
@@ -181,11 +190,12 @@ function createSeoRepository({ query }) {
 
                 assignments.push('updated_at = NOW()');
                 values.push(route_path);
+                values.push(currentStoreId());
 
                 const result = await query(
                     `UPDATE seo_settings
                      SET ${assignments.join(', ')}
-                     WHERE route_path = $${paramIndex}
+                     WHERE route_path = $${paramIndex} AND store_id = $${paramIndex + 1}
                      RETURNING *`,
                     values
                 );
@@ -204,8 +214,8 @@ function createSeoRepository({ query }) {
         async deleteByRoute(route_path) {
             try {
                 const result = await query(
-                    'DELETE FROM seo_settings WHERE route_path = $1 RETURNING id',
-                    [route_path]
+                    'DELETE FROM seo_settings WHERE route_path = $1 AND store_id = $2 RETURNING id',
+                    [route_path, currentStoreId()]
                 );
                 return result.rows[0] || null;
             } catch (error) {
