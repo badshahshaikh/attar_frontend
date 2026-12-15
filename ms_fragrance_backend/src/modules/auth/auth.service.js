@@ -17,12 +17,20 @@ function toPublicUser(row) {
     };
 }
 
+// Tenant claim (P0-09): from the user row's store_id (stamped since
+// migration 010 / P0-06); rows without one fall back to the default store.
+function storeIdOf(row) {
+    return row?.store_id !== undefined && row?.store_id !== null
+        ? Number(row.store_id)
+        : config.tenant.fallbackStoreId;
+}
+
 function createAuthService({ userRepository, orderRepository }) {
     function signCustomerToken(customer) {
         // Kept minimal on purpose: profile data is read fresh from the database
         // so a stale name in the token can never be trusted.
         return jwt.sign(
-            { id: Number(customer.id), email: customer.email, role: 'customer' },
+            { id: Number(customer.id), email: customer.email, role: 'customer', storeId: storeIdOf(customer) },
             config.auth.jwtSecret,
             { expiresIn: config.auth.customerJwtExpiresIn }
         );
@@ -35,7 +43,7 @@ function createAuthService({ userRepository, orderRepository }) {
             // The admin portal is for admins only. Customers sign in through the
             // storefront endpoints so the two sessions never collide.
             if (user.role !== 'admin') return null;
-            const payload = { id: user.id, username: user.username, role: user.role };
+            const payload = { id: user.id, username: user.username, role: user.role, storeId: storeIdOf(user) };
             const token = jwt.sign(payload, config.auth.jwtSecret, { expiresIn: config.auth.jwtExpiresIn });
             return { payload, token };
         },

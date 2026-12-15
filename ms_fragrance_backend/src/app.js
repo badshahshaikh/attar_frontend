@@ -1,10 +1,9 @@
 import express from 'express';
-import cors from 'cors';
 import path from 'node:path';
 import cookieParser from 'cookie-parser';
 
 import { config } from './config/env.js';
-import { corsOptions } from './config/cors.js';
+import { createTenantCorsMiddleware } from './config/cors.js';
 import { errorHandler } from './shared/errors/error-handler.js';
 import { retryAfterForUnavailable } from './shared/middleware/retry-after.js';
 import { createContainer } from './composition/container.js';
@@ -26,7 +25,9 @@ const paymentWebhook = createPaymentWebhookRouter(customerContainer.customerServ
 // CORS/cookies. With TENANT_MODE=off this always resolves to store 1.
 // Webhook/health paths are exempt inside the middleware (fallback store).
 app.use(resolveTenant);
-app.use(cors(corsOptions));
+// Dynamic CORS (P0-09): static allowlist always; verified store domains
+// added for the resolved store only when TENANT_MODE=on.
+app.use(createTenantCorsMiddleware());
 app.use(cookieParser());
 app.use(retryAfterForUnavailable);
 
