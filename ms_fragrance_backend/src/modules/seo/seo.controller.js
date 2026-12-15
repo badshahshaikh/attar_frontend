@@ -1,5 +1,12 @@
 import { logger } from '../../shared/logging/logger.js';
 
+// Resolved store's primary domain as origin (P0-10); undefined keeps the
+// use cases' configured defaults (flag-off/store-1 behaviour unchanged).
+function storeSiteUrl(req) {
+    const host = req?.store?.primaryHost || req?.store?.host;
+    return host ? `https://${host}` : undefined;
+}
+
 function createSeoController({
     seoRepository,
     getSeoSettingsUseCase,
@@ -14,7 +21,7 @@ function createSeoController({
         async getPublicSeo(req, res) {
             try {
                 const { route } = req.params;
-                const seo = await getSeoSettingsUseCase.execute(route);
+                const seo = await getSeoSettingsUseCase.execute(route, { siteUrl: storeSiteUrl(req) });
                 res.json(seo);
             } catch (error) {
                 logger.error('[SEO_GET_PUBLIC_ERROR]', {
@@ -32,7 +39,7 @@ function createSeoController({
         // ── Public: sitemap ───────────────────────────────────────────
         async getSitemap(req, res) {
             try {
-                const sitemap = await getSitemapUseCase.execute();
+                const sitemap = await getSitemapUseCase.execute(storeSiteUrl(req));
                 res.json(sitemap);
             } catch (error) {
                 logger.error('[SEO_SITEMAP_ERROR]', { errorMessage: error.message });

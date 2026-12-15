@@ -32,7 +32,7 @@ async function ensureScript() {
  * @param {Function} opts.onSuccess — called with { razorpayOrderId, razorpayPaymentId, razorpaySignature }
  * @returns {Promise<void>} resolves after payment succeeds (or the popup is dismissed); rejects on failure
  */
-export async function openRazorpayCheckout({ orderNumber, customer, onSuccess }) {
+export async function openRazorpayCheckout({ orderNumber, customer, onSuccess, storeName }) {
     await ensureScript();
 
     const session = await createPaymentSession(orderNumber);
@@ -48,7 +48,7 @@ export async function openRazorpayCheckout({ orderNumber, customer, onSuccess })
             key: keyId,
             amount: amountPaise,
             currency: 'INR',
-            name: 'MS Fragrance',
+            name: storeName || 'MS Fragrance',
             description: `Order ${orderNumber}`,
             order_id: rzpOrderId,
             prefill: {

@@ -2,6 +2,7 @@ import AppError from '../../../../core/errors/AppError.js';
 import { toReturnDetail } from '../../return.mapper.js';
 import { evaluateEligibility } from '../return-policy.js';
 import { logger } from '../../../../shared/logging/logger.js';
+import { getCurrentStore } from '../../../../shared/database/tenant-context.js';
 
 const RETURN_NUMBER_ATTEMPTS = 5;
 const UNIQUE_VIOLATION = '23505';
@@ -11,7 +12,9 @@ function pad(value) {
 }
 
 // Return reference: RMA-YYMMDD-XXXX, mirroring the MSF- order numbers.
-function buildReturnNumber(date = new Date()) {
+// Prefix comes from the resolved store row (P0-10); default RMA.
+function buildReturnNumber(date = new Date(), prefix = 'RMA') {
+    const cleanPrefix = String(prefix || 'RMA').replace(/[^A-Za-z0-9_-]/g, '').toUpperCase() || 'RMA';
     const stamp = [
         String(date.getFullYear()).slice(-2),
         pad(date.getMonth() + 1),
@@ -19,7 +22,7 @@ function buildReturnNumber(date = new Date()) {
     ].join('');
     const suffix = Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'X');
 
-    return `RMA-${stamp}-${suffix}`;
+    return `${cleanPrefix}-${stamp}-${suffix}`;
 }
 
 /**
@@ -118,7 +121,7 @@ class CreateReturnUseCase {
                 for (let attempt = 0; attempt < RETURN_NUMBER_ATTEMPTS; attempt += 1) {
                     try {
                         return await this.returnsRepository.createReturnTx(client, {
-                            returnNumber: buildReturnNumber(),
+                            returnNumber: buildReturnNumber(new Date(), getCurrentStore()?.return_prefix || 'RMA'),
                             orderId,
                             customerReason,
                             internalNotes,

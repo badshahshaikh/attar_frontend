@@ -72,7 +72,8 @@ test('optimizes an uploaded PNG to WebP q93, resized inside 1600x1600, transpare
     assert.equal(storage.calls.uploads.length, 1, 'exactly one storage write');
     const { file: sentFile, objectPath } = storage.calls.uploads[0];
     assert.equal(sentFile.mimetype, 'image/webp', 'uploads WebP content type');
-    assert.match(objectPath, /^products\/product-7\/image-\d+\.webp$/, 'same folder/naming scheme, .webp output');
+    // P0-10: per-store prefix; no ALS context here so the default store slug applies.
+    assert.match(objectPath, /^stores\/ms-fragrance\/products\/product-7\/image-\d+\.webp$/, 'per-store folder/naming scheme, .webp output');
 
     const meta = await sharp(sentFile.buffer).metadata();
     assert.equal(meta.format, 'webp');

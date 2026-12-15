@@ -13,24 +13,40 @@
 const INVOICE_PREFIX = 'INV-';
 const BRAND_NAME = 'MS Fragrances';
 
+/**
+ * Invoice branding for a store (P0-10). Store 1 (and no resolved store)
+ * keeps the historical defaults byte-identical; any other store uses its
+ * stores.name / stores.invoice_prefix row values.
+ */
+function resolveInvoiceBranding(store) {
+    if (!store || store.slug === 'ms-fragrance') {
+        return { brandName: BRAND_NAME, invoicePrefix: INVOICE_PREFIX };
+    }
+    const prefix = String(store.invoice_prefix || 'INV').replace(/[^A-Za-z0-9_-]/g, '').toUpperCase() || 'INV';
+    return {
+        brandName: store.name || BRAND_NAME,
+        invoicePrefix: `${prefix.replace(/-$/, '')}-`,
+    };
+}
+
 /** Stable invoice number for an order, derived from its order number. */
-function invoiceNumberFor(orderNumber) {
+function invoiceNumberFor(orderNumber, prefix = INVOICE_PREFIX) {
     const base = String(orderNumber || '').trim();
-    return `${INVOICE_PREFIX}${base}`;
+    return `${prefix}${base}`;
 }
 
 /**
  * Descriptive, filesystem-safe download filename for the invoice PDF, e.g.
  * "MS-Fragrances-Invoice-MSF-261005-AB12.pdf".
  */
-function invoiceFilename(orderNumber) {
+function invoiceFilename(orderNumber, brandName = BRAND_NAME) {
     const safe = String(orderNumber || 'order')
         .trim()
         .replace(/[^A-Za-z0-9._-]+/g, '-')
         .replace(/-+/g, '-')
         .replace(/^-|-$/g, '');
 
-    return `${BRAND_NAME.replace(/\s+/g, '-')}-Invoice-${safe || 'order'}.pdf`;
+    return `${String(brandName || BRAND_NAME).replace(/\s+/g, '-')}-Invoice-${safe || 'order'}.pdf`;
 }
 
 /** INR money formatting shared with the PDF layout and the WhatsApp message. */
@@ -91,13 +107,13 @@ function normalizeWhatsAppPhone(raw) {
  * status. Uses actual saved values and degrades gracefully when the name is
  * missing.
  */
-function buildInvoiceShareMessage({ customerName, orderNumber, orderStatus, paymentStatus }) {
+function buildInvoiceShareMessage({ customerName, orderNumber, orderStatus, paymentStatus, brandName = BRAND_NAME }) {
     const name = String(customerName || '').trim() || 'there';
     const status = statusLabel(orderStatus);
     const payment = statusLabel(paymentStatus);
 
     return [
-        `Hello ${name}, thank you for shopping with ${BRAND_NAME}.`,
+        `Hello ${name}, thank you for shopping with ${brandName}.`,
         `Please find your invoice for order ${orderNumber} attached.`,
         `Order status: ${status}. Payment status: ${payment}.`,
         'Please contact us if you need any assistance.',
@@ -114,6 +130,8 @@ function buildWhatsAppInvoiceUrl(e164, message) {
 
 export {
     BRAND_NAME,
+    INVOICE_PREFIX,
+    resolveInvoiceBranding,
     invoiceNumberFor,
     invoiceFilename,
     formatINR,

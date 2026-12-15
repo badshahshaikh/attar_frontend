@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { MessageCircle, ArrowLeft, CircleCheck, CreditCard } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
+import { useFooter } from '../../context/FooterContext';
 import { fetchAddresses, createOrder, createGuestOrder, verifyPayment } from '../../services/customerService';
 import { openRazorpayCheckout } from '../../services/paymentRazorpay';
 import { buildWhatsAppUrl, buildGuestOrderMessage } from '../../features/checkout/utils/orderMessage';
@@ -23,6 +24,7 @@ const Checkout = () => {
     const { state, cartSubtotal, dispatch } = useCart();
     const { items } = state;
     const { user, loading: authLoading } = useCustomerAuth();
+    const footerSettings = useFooter()?.footerSettings;
 
     // `ownerId` records whose addresses are in `rows` so a stale basket from a
     // previous session is never shown under a different signed-in customer.
@@ -316,6 +318,7 @@ const Checkout = () => {
             await openRazorpayCheckout({
                 orderNumber: payingOrderNumber,
                 customer: user,
+                storeName: footerSettings?.brand?.name || undefined,
                 onSuccess: async (proof) => {
                     try {
                         const paid = await verifyPayment(payingOrderNumber, proof);

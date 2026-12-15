@@ -47,11 +47,11 @@ function normalizeWhatsAppPhone(raw) {
 }
 
 /** Professional WhatsApp message that accompanies a shared invoice. */
-function buildInvoiceShareMessage({ customerName, orderNumber, orderStatus, paymentStatus }) {
+function buildInvoiceShareMessage({ customerName, orderNumber, orderStatus, paymentStatus, brandName = BRAND_NAME }) {
     const name = String(customerName || '').trim() || 'there';
 
     return [
-        `Hello ${name}, thank you for shopping with ${BRAND_NAME}.`,
+        `Hello ${name}, thank you for shopping with ${brandName}.`,
         `Please find your invoice for order ${orderNumber} attached.`,
         `Order status: ${statusLabel(orderStatus)}. Payment status: ${statusLabel(paymentStatus)}.`,
         'Please contact us if you need any assistance.',
