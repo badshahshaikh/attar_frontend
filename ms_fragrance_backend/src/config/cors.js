@@ -127,6 +127,11 @@ function createTenantCorsMiddleware(options = {}) {
     const sharedRejectionLog = new Map();
     return (req, res, next) => {
         const handler = createCorsOriginHandler({
+            // Static allowlist from env config by default (P0-09 regression:
+            // omitting these defaulted the handler to an empty allowlist
+            // and rejected every cross-origin request in production).
+            allowedOrigins: config.cors.allowedOrigins,
+            allowedOriginPatterns: config.cors.allowedOriginPatterns,
             ...options,
             decisionCache: sharedCache,
             lastRejectionLog: sharedRejectionLog,

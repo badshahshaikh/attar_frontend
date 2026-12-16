@@ -1,6 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCorsOriginHandler } from '../../../src/config/cors.js';
+import { createCorsOriginHandler, createTenantCorsMiddleware } from '../../../src/config/cors.js';
+
+test('tenant CORS middleware defaults to the configured static allowlist (prod regression)', async () => {
+    // Regression (2026-12-16 prod outage): createTenantCorsMiddleware passed
+    // no allowedOrigins, so the handler defaulted to an EMPTY allowlist and
+    // rejected every cross-origin request with 403.
+    const mw = createTenantCorsMiddleware();
+    const headers = {};
+    const req = { method: 'GET', headers: { origin: 'http://localhost:5173' } };
+    const res = {
+        setHeader: (k, v) => { headers[k.toLowerCase()] = v; },
+        getHeader: (k) => headers[k.toLowerCase()],
+        end: () => {},
+    };
+    let nextErr = null;
+    let nextCalled = false;
+    await new Promise((resolve) => {
+        mw(req, res, (err) => { nextCalled = true; nextErr = err || null; resolve(); });
+        setTimeout(resolve, 500);
+    });
+    assert.equal(nextCalled, true);
+    assert.equal(nextErr, null, 'configured dev origin must not be rejected');
+    assert.equal(headers['access-control-allow-origin'], 'http://localhost:5173');
+});
 
 // P0-09 (docs/MULTITENANT_P0_PLAN.md): dynamic CORS — verified store domains
 // (active store) allowed in addition to the static allowlist, only when

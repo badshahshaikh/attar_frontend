@@ -1,0 +1,16 @@
+{
+  "name": "MS Fragrance",
+  "short_name": "MS Fragrance",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FCFBF9",
+  "theme_color": "#8E7A63",
+  "icons": [
+    {
+      "src": "/ms-fragrance-logo.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
