@@ -32,7 +32,11 @@ function createCustomerContainer(dependencies = {}) {
     const config = dependencies.config || envConfig;
 
     const addressRepository = createCustomerAddressRepository({ query, withTransaction });
-    const orderRepository = createCustomerOrderRepository({ query, withTransaction });
+    const orderRepository = createCustomerOrderRepository({
+        query,
+        withTransaction,
+        tenantRlsActive: config.tenant.rlsActive,
+    });
 
     const customerService = createCustomerService({
         addressRepository,

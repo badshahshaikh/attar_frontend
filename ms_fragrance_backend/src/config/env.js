@@ -108,6 +108,9 @@ const config = Object.freeze({
     port: process.env.PORT || 5000,
     database: Object.freeze({
         url: process.env.DATABASE_URL,
+        // Owner URL stays DATABASE_URL (scripts/migrations). DATABASE_APP_URL
+        // is the msf_app pooler URL, used only when TENANT_MODE=on (MT3-12).
+        appUrl: process.env.DATABASE_APP_URL || '',
         ssl: isProduction ? { rejectUnauthorized: false } : false,
         // Serverless: one instance can create several concurrent requests.
         // Keep each instance's pool tiny so many warm instances do not exhaust
@@ -129,6 +132,9 @@ const config = Object.freeze({
     tenant: Object.freeze({
         mode: process.env.TENANT_MODE === 'on' ? 'on' : 'off',
         fallbackStoreId: parseInteger(process.env.TENANT_FALLBACK_STORE_ID, 1, { min: 1 }),
+        // MT3-12: RLS path active only when flag on AND app URL present;
+        // otherwise every code path is byte-identical to pre-MT3-12.
+        rlsActive: process.env.TENANT_MODE === 'on' && Boolean(process.env.DATABASE_APP_URL),
     }),
     auth: Object.freeze({
         jwtSecret: process.env.JWT_SECRET,

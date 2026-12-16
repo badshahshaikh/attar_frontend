@@ -25,6 +25,8 @@ import './unit/migrations/migrate-returns.test.js';
 import './unit/tenant/migration-010.test.js';
 import './unit/tenant/resolve-tenant.test.js';
 import './unit/tenant/tenant-query.test.js';
+import './unit/tenant/tenant-rls.test.js';
+import './integration/tenant/rls-app-role.test.js';
 import './unit/tenant/settings-seo-tenant.test.js';
 import './integration/tenant/settings-seo-leak.test.js';
 import './unit/tenant/catalog-products-tenant.test.js';

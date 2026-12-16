@@ -6,6 +6,7 @@ import { config } from '../../config/env.js';
 import { logger } from '../../shared/logging/logger.js';
 import { DatabaseUnavailableError } from '../../core/errors/DatabaseUnavailableError.js';
 import { isTemporaryDatabaseError } from './connection-errors.js';
+import { getCurrentStoreId } from '../../shared/database/tenant-context.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -97,6 +98,26 @@ pool.on('error', (error) => {
     });
 });
 
+// MT3-12: the msf_app pool is created (lazily connecting) only when the RLS
+// path is active, with the same DB_POOL_MAX budget. The app's default
+// database below then uses this pool exclusively; the owner pool stays idle
+// (pg Pool connects on first query), so active connections never exceed
+// DB_POOL_MAX. Scripts importing this module keep using the owner exports.
+const appPool = config.tenant.rlsActive ? new Pool({
+    connectionString: connectionStringWithoutSslParameters(config.database.appUrl),
+    ssl: config.database.ssl,
+    max: config.database.max,
+    idleTimeoutMillis: config.database.idleTimeoutMillis,
+    connectionTimeoutMillis: config.database.connectionTimeoutMillis,
+    allowExitOnIdle: config.database.allowExitOnIdle,
+    keepAlive: true,
+}) : null;
+if (appPool) {
+    appPool.on('error', (error) => {
+        logger.error('[PG_POOL_ERROR]', { message: error.message, code: error.code });
+    });
+}
+
 logger.info('[database] pool configured', {
     environment: config.environment,
     sslEnabled: Boolean(config.database.ssl),
@@ -110,6 +131,10 @@ function createPostgresDatabase(poolInstance, options = {}) {
     const retryDelayMs = options.retryDelayMs === undefined
         ? defaultRetryDelayMs
         : () => Math.max(0, Number(options.retryDelayMs) || 0);
+    // MT3-12: only the default (app) database enables this; flag-off pools
+    // never wrap queries or set the GUC (byte-identical behaviour).
+    const tenantActive = options.tenantActive === true;
+    const getStoreId = typeof options.getStoreId === 'function' ? options.getStoreId : getCurrentStoreId;
 
     function asDatabaseError(error) {
         return isTemporaryDatabaseError(error)
@@ -153,6 +178,14 @@ function createPostgresDatabase(poolInstance, options = {}) {
             try {
                 const database = await initializeDatabase();
 
+                if (tenantActive) {
+                    // Fail-closed RLS (013): every query runs in its own
+                    // transaction with the ALS store set transaction-locally.
+                    // Safe on the :6543 transaction pooler (connection pinned
+                    // per transaction); a session SET would leak tenants.
+                    return await withTransaction(async (client) => client.query(text, values));
+                }
+
                 return await database.query(text, values);
             } catch (error) {
                 if (isTemporaryDatabaseError(error) && attempt === 0) {
@@ -195,6 +228,13 @@ function createPostgresDatabase(poolInstance, options = {}) {
         try {
             await client.query('BEGIN');
 
+            if (tenantActive) {
+                const storeId = getStoreId();
+                if (Number.isInteger(Number(storeId)) && Number(storeId) > 0) {
+                    await client.query("SELECT set_config('app.store_id', $1, true)", [String(storeId)]);
+                }
+            }
+
             const result = await callback(client);
 
             await client.query('COMMIT');
@@ -230,7 +270,9 @@ function createPostgresDatabase(poolInstance, options = {}) {
     };
 }
 
-const defaultDatabase = createPostgresDatabase(pool);
+const defaultDatabase = createPostgresDatabase(appPool || pool, {
+    tenantActive: config.tenant.rlsActive,
+});
 
 const initializeDatabase = defaultDatabase.initializeDatabase;
 const query = defaultDatabase.query;

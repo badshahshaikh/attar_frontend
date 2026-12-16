@@ -3,6 +3,7 @@ import AppError from '../../core/errors/AppError.js';
 import { normalizePhone } from '../../shared/phone.js';
 import { config } from '../../config/env.js';
 import { getCurrentStoreId } from '../../shared/database/tenant-context.js';
+import { createWithTenant } from '../../shared/database/tenant-query.js';
 
 // Tenant scope (P0-06): only claimGuestOrders is scoped here; the rest of
 // this repository is retrofitted in P0-07.
@@ -17,8 +18,37 @@ const ORDER_COLUMNS = `id, order_number, status, subtotal, shipping, total,
 const ITEM_COLUMNS = `id, order_id, product_id, product_name, size, quantity, unit_price, line_total,
     variant_id, variant_snapshot`;
 
-function createCustomerOrderRepository({ query, withTransaction }) {
-    return {
+function createCustomerOrderRepository({
+    query,
+    withTransaction,
+    withTenant: injectedWithTenant,
+    resolveStoreForRazorpayOrder: injectedResolveStore,
+    tenantRlsActive = config.tenant.rlsActive,
+}) {
+    // MT3-12 webhook path: under fail-closed RLS the pool has no tenant
+    // context, so resolve the store via the SECURITY DEFINER function
+    // (013) first, then run order reads/writes inside withTenant(that
+    // store). Inactive (flag off / no DATABASE_APP_URL): legacy path below,
+    // byte-identical. Test injection points keep this unit-testable.
+    const resolveStore = injectedResolveStore || (async (razorpayOrderId) => {
+        const result = await query(
+            'SELECT public.resolve_store_for_razorpay_order($1) AS store_id',
+            [razorpayOrderId]
+        );
+        return result.rows[0]?.store_id ?? null;
+    });
+    const tenantRunner = injectedWithTenant
+        || (typeof withTransaction === 'function'
+            ? createWithTenant({ withTransaction, tenantActive: true })
+            : null);
+    async function runScoped(storeId, fn) {
+        if (tenantRlsActive && tenantRunner) {
+            return tenantRunner(storeId, (client) => fn((t, v) => client.query(t, v)));
+        }
+        return fn(query);
+    }
+
+    const repository = {
         // Product rows used to snapshot name and price onto the order. Prices are
         // always read from the database, never from the request.
         async findProductsByIds(ids) {
@@ -156,6 +186,24 @@ function createCustomerOrderRepository({ query, withTransaction }) {
         // everything downstream — never the request/ALS context. Items are
         // scoped by that store.
         async findByRazorpayOrderId(razorpayOrderId) {
+            if (tenantRlsActive) {
+                const storeId = await resolveStore(razorpayOrderId);
+                if (storeId == null) return null;
+                return runScoped(storeId, async (q) => {
+                    const result = await q(
+                        `SELECT ${ORDER_COLUMNS}, store_id FROM public.orders WHERE razorpay_order_id = $1`,
+                        [razorpayOrderId]
+                    );
+                    const order = result.rows[0];
+                    if (!order) return null;
+                    const items = await q(
+                        `SELECT ${ITEM_COLUMNS} FROM public.order_items WHERE order_id = $1 AND store_id = $2 ORDER BY id ASC`,
+                        [order.id, order.store_id]
+                    );
+                    return stitchItems([order], items.rows)[0];
+                });
+            }
+
             const result = await query(
                 `SELECT ${ORDER_COLUMNS}, store_id FROM public.orders WHERE razorpay_order_id = $1`,
                 [razorpayOrderId]
@@ -181,8 +229,17 @@ function createCustomerOrderRepository({ query, withTransaction }) {
             // findByRazorpayOrderId); checkout verification passes its scoped
             // order's store. Absent that, fall back to the ALS store.
             const resolvedStoreId = storeId ?? currentStoreId();
+            // MT3-12: webhook markPaid runs inside withTenant(order store)
+            // when RLS is active; inactive path below is unchanged.
+            if (tenantRlsActive && tenantRunner) {
+                return runScoped(resolvedStoreId, (q) => repository._markPaidWithQuery(q, { orderId, razorpayOrderId, razorpayPaymentId, resolvedStoreId }));
+            }
+            return repository._markPaidWithQuery(query, { orderId, razorpayOrderId, razorpayPaymentId, resolvedStoreId });
+        },
+
+        async _markPaidWithQuery(q, { orderId, razorpayOrderId, razorpayPaymentId, resolvedStoreId }) {
             try {
-                const result = await query(
+                const result = await q(
                     `UPDATE public.orders
                         SET payment_status = 'paid',
                             status = 'paid',
@@ -197,7 +254,7 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                 const order = result.rows[0];
 
                 if (!order) {
-                    const current = await query(
+                    const current = await q(
                         `SELECT ${ORDER_COLUMNS} FROM public.orders WHERE id = $1 AND store_id = $2`,
                         [orderId, resolvedStoreId]
                     );
@@ -207,7 +264,7 @@ function createCustomerOrderRepository({ query, withTransaction }) {
                     return null;
                 }
 
-                const items = await query(
+                const items = await q(
                     `SELECT ${ITEM_COLUMNS} FROM public.order_items WHERE order_id = $1 AND store_id = $2 ORDER BY id ASC`,
                     [order.id, resolvedStoreId]
                 );
@@ -570,6 +627,8 @@ function createCustomerOrderRepository({ query, withTransaction }) {
             }
         },
     };
+
+    return repository;
 }
 
 // Attach each order its line items in one pass instead of querying per order.
