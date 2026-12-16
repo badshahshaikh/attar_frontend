@@ -50,8 +50,8 @@ test('msf_app RLS: own-store rows only, unset sees 0, wrong-store insert 42501',
                     [`${MARKER}-${storeId}`, storeId]
                 );
                 await client.query(
-                    'INSERT INTO public.products (name, slug, sku, store_id) VALUES ($1, $2, $3, $4)',
-                    [`${MARKER}-${storeId}`, `${MARKER.toLowerCase()}-${storeId}`, MARKER.toUpperCase(), storeId]
+                    'INSERT INTO public.products (name, slug, sku, price, store_id) VALUES ($1, $2, $3, $4, $5)',
+                    [`${MARKER}-${storeId}`, `${MARKER.toLowerCase()}-${storeId}`, MARKER.toUpperCase(), 1, storeId]
                 );
             }
 
