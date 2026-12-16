@@ -25,9 +25,10 @@
 }
 
 .auth-logo {
-    font-family: var(--font-serif);
+    font-family: var(--font-display);
     font-size: 1.5rem;
-    letter-spacing: 0.1em;
+    font-weight: 600;
+    letter-spacing: 0.06em;
     color: var(--color-text-primary);
     margin-bottom: 1.5rem;
     display: block;
@@ -190,8 +191,11 @@
 }
 
 .account-title {
-    font-family: var(--font-serif);
+    font-family: var(--font-display);
     font-size: 2rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
     color: var(--color-text-primary);
     margin-bottom: 0.25rem;
 }

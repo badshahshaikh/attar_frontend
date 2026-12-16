@@ -119,12 +119,14 @@
 
 .checkout-item-price .unit-price {
     font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
     color: var(--text-light);
 }
 
 .checkout-item-price .item-total {
     font-size: 1.05rem;
     font-weight: 500;
+    font-variant-numeric: tabular-nums;
     color: var(--text-color);
 }
 

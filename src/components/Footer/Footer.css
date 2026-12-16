@@ -39,9 +39,9 @@
 
 .footer-links .footer-title {
     font-size: 1.1rem;
-    font-weight: 500;
+    font-weight: 600;
     margin-bottom: 24px;
-    font-family: var(--font-serif);
+    font-family: var(--font-display);
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--color-text-primary);

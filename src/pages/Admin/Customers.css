@@ -112,7 +112,9 @@
 .customer-stat-card strong {
     display: block;
     font-size: 1.75rem;
-    font-family: var(--font-serif);
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
     margin-top: 8px;
     color: var(--color-text-primary);
 }

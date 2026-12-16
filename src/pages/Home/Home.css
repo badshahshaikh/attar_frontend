@@ -140,8 +140,9 @@
 .hero-content h1 {
   color: var(--color-white);
   font-size: clamp(2.6rem, 5vw, 4.7rem);
-  line-height: 0.95;
-  letter-spacing: -0.04em;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
   margin-bottom: 18px;
   max-width: 520px;
 }
@@ -264,11 +265,11 @@
 
 .section-header h2 {
   margin-bottom: 0;
-  font-family: var(--font-serif);
+  font-family: var(--font-display);
   font-size: clamp(1.75rem, 3vw, 2.5rem);
-  font-weight: 500;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
 
 .section-link {
@@ -324,10 +325,10 @@
 .category-card-overlay h3 {
   color: var(--color-white);
   margin: 6px 0 0;
-  font-family: var(--font-serif);
+  font-family: var(--font-display);
   font-size: clamp(1.25rem, 2.5vw, 1.75rem);
-  font-weight: 500;
-  line-height: 1.1;
+  font-weight: 600;
+  line-height: 1.2;
 }
 
 .featured-section {
@@ -397,11 +398,11 @@
 
 .video-section .section-header h2 {
   color: #F5EFE5;
-  font-family: var(--font-serif);
+  font-family: var(--font-display);
   font-size: clamp(1.8rem, 3.2vw, 2.6rem);
-  font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
 
 .video-section .section-eyebrow {
@@ -414,7 +415,7 @@
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  font-family: var(--font-serif);
+  font-family: var(--font-display);
   font-size: clamp(6rem, 18vw, 14rem);
   letter-spacing: 0.18em;
   color: rgba(244, 239, 231, 0.04);
@@ -493,9 +494,9 @@
 
 .video-title {
   margin-top: 10px;
-  font-family: var(--font-serif);
+  font-family: var(--font-display);
   font-size: 1.1rem;
-  font-weight: 500;
+  font-weight: 600;
   color: #F5EFE5;
 }
 

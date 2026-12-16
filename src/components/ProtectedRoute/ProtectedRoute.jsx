@@ -7,7 +7,7 @@ const ProtectedRoute = ({ children }) => {
 
     if (loading) {
         return (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', background: '#FCFBF9', color: '#1A1817', fontFamily: 'Inter, sans-serif' }}>
+            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', background: '#FCFBF9', color: '#1A1817', fontFamily: 'var(--font-body)' }}>
                 Checking authentication...
             </div>
         );

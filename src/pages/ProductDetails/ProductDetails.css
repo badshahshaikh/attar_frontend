@@ -136,6 +136,7 @@
 .product-price-large {
     font-size: 1.8rem;
     font-weight: 500;
+    font-variant-numeric: tabular-nums;
     color: var(--color-text-primary);
     margin-bottom: 30px;
     font-family: var(--font-sans);

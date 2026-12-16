@@ -133,11 +133,13 @@
 .current-price {
     font-size: 1.1rem;
     font-weight: 500;
+    font-variant-numeric: tabular-nums;
     color: var(--color-text-primary);
 }
 
 .original-price {
     font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
     color: var(--color-text-muted);
     text-decoration: line-through;
     margin-left: 8px;
