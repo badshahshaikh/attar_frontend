@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Client } from 'pg';
+import { testDbConfig } from './test-db.js';
 import { createCatalogRepository } from '../../../src/modules/catalog/catalog.repository.js';
 import { createProductRepository } from '../../../src/modules/products/product.repository.js';
 import { toPersistenceValues } from '../../../src/modules/products/product.mapper.js';
@@ -19,7 +20,7 @@ import { runWithStore } from '../../../src/shared/database/tenant-context.js';
 // Requires migrations 001-010 applied there. Skipped otherwise.
 
 test('catalog/product repositories never cross stores (rolled-back tx)', { skip: !process.env.MT3_TEST_DATABASE_URL }, async () => {
-    const client = new Client({ connectionString: process.env.MT3_TEST_DATABASE_URL, ssl: { rejectUnauthorized: false } });
+    const client = new Client(testDbConfig());
     await client.connect();
     try {
         await client.query('BEGIN');

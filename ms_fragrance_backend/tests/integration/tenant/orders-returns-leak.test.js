@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Client } from 'pg';
+import { testDbConfig } from './test-db.js';
 import { createCustomerOrderRepository } from '../../../src/modules/customer/customer-order.repository.js';
 import { createReturnsRepository } from '../../../src/modules/returns/returns.repository.js';
 import { runWithStore } from '../../../src/shared/database/tenant-context.js';
@@ -17,7 +18,7 @@ import { runWithStore } from '../../../src/shared/database/tenant-context.js';
 // Requires migrations 001-010 applied there. Skipped otherwise.
 
 test('order/return repositories never cross stores; webhook resolves store from order (rolled-back tx)', { skip: !process.env.MT3_TEST_DATABASE_URL }, async () => {
-    const client = new Client({ connectionString: process.env.MT3_TEST_DATABASE_URL, ssl: { rejectUnauthorized: false } });
+    const client = new Client(testDbConfig());
     await client.connect();
     try {
         await client.query('BEGIN');
@@ -27,9 +28,9 @@ test('order/return repositories never cross stores; webhook resolves store from 
         const returns = createReturnsRepository({ query, withTransaction: tx });
         const asStore = (id, fn) => runWithStore({ id, slug: `store-${id}` }, fn);
 
-        const store9 = (await client.query(
+        const store9 = Number((await client.query(
             `INSERT INTO public.stores (slug, name) VALUES ('zz-leak-probe-9', 'Leak Probe 9') RETURNING id`
-        )).rows[0].id;
+        )).rows[0].id);
         const prod9 = (await client.query(
             `INSERT INTO public.products (name, sku, slug, brand, price, stock_quantity, store_id)
              VALUES ('ZZ Leak Product 9', 'ZZLEAK9', 'zz-leak-product-9', 'ZZ Brand', 100, 5, $1) RETURNING id`, [store9]
@@ -51,7 +52,9 @@ test('order/return repositories never cross stores; webhook resolves store from 
         assert.equal(await asStore(1, () => orders.findByOrderNumber(null, 'ZZLEAK9')), null);
         assert.equal(await asStore(1, () => orders.findByIdAdmin(order9)), null);
         assert.equal((await asStore(1, () => orders.findAllAdmin({ search: 'ZZLEAK9' }))).total, 0);
-        assert.equal(await asStore(1, () => orders.findProductsByIds([prod9])).length, 0);
+        // Parenthesize the await: `await promise.length` reads .length off the
+        // promise (undefined) — the repository correctly returns [] (test bug).
+        assert.equal((await asStore(1, () => orders.findProductsByIds([prod9]))).length, 0);
         assert.equal(await asStore(1, () => returns.findByIdAdmin(return9)), null);
         assert.equal(await asStore(1, () => returns.findOrderForEligibility(order9)), null);
         assert.equal(await asStore(1, () => returns.stampDeliveredAt(order9, new Date().toISOString())), null);

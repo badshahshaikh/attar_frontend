@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Client } from 'pg';
+import { testDbConfig } from './test-db.js';
 import { createSettingsRepository } from '../../../src/modules/settings/settings.repository.js';
 import { createSeoRepository } from '../../../src/modules/seo/seo.repository.js';
 import { runWithStore } from '../../../src/shared/database/tenant-context.js';
@@ -16,7 +17,7 @@ import { runWithStore } from '../../../src/shared/database/tenant-context.js';
 // Everything happens inside one transaction that rolls back — no rows persist.
 
 test('settings/seo repositories never cross stores (rolled-back tx)', { skip: !process.env.MT3_TEST_DATABASE_URL }, async () => {
-    const client = new Client({ connectionString: process.env.MT3_TEST_DATABASE_URL, ssl: { rejectUnauthorized: false } });
+    const client = new Client(testDbConfig());
     await client.connect();
     try {
         await client.query('BEGIN');

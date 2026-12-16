@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Client } from 'pg';
+import { testDbConfig } from './test-db.js';
 import { createAnalyticsRepository } from '../../../src/modules/analytics/analytics.repository.js';
 import { createReturnsRepository } from '../../../src/modules/returns/returns.repository.js';
 import { runWithStore } from '../../../src/shared/database/tenant-context.js';
@@ -14,7 +15,7 @@ import { runWithStore } from '../../../src/shared/database/tenant-context.js';
 // Requires migrations 001-010 applied there. Skipped otherwise.
 
 test('analytics totals exclude other stores (rolled-back tx)', { skip: !process.env.MT3_TEST_DATABASE_URL }, async () => {
-    const client = new Client({ connectionString: process.env.MT3_TEST_DATABASE_URL, ssl: { rejectUnauthorized: false } });
+    const client = new Client(testDbConfig());
     await client.connect();
     try {
         await client.query('BEGIN');
@@ -28,14 +29,16 @@ test('analytics totals exclude other stores (rolled-back tx)', { skip: !process.
         const store9 = (await client.query(
             `INSERT INTO public.stores (slug, name) VALUES ('zz-leak-probe-9', 'Leak Probe 9') RETURNING id`
         )).rows[0].id;
-        const user9 = (await client.query(
+        // pg returns int8 ids as strings; repositories map them to Numbers,
+        // so normalize here or strict === comparisons fail (test bug, MT3-LEAK-FIX).
+        const user9 = Number((await client.query(
             `INSERT INTO public.users (email, password_hash, role, full_name, phone, store_id)
              VALUES ('zz9@leakprobe.test', 'hash', 'customer', 'ZZ Nine', '9000000009', $1) RETURNING id`, [store9]
-        )).rows[0].id;
-        const prod9 = (await client.query(
+        )).rows[0].id);
+        const prod9 = Number((await client.query(
             `INSERT INTO public.products (name, sku, slug, brand, price, stock_quantity, store_id)
              VALUES ('ZZ Leak Product 9', 'ZZLEAK9', 'zz-leak-product-9', 'ZZ Brand', 777, 1, $1) RETURNING id`, [store9]
-        )).rows[0].id;
+        )).rows[0].id);
         const order9 = (await client.query(
             `INSERT INTO public.orders (order_number, user_id, status, payment_status, subtotal, total, contact_name, contact_phone, shipping_address, store_id)
              VALUES ('ZZLEAK9', $2, 'delivered', 'paid', 777, 777, 'ZZ Nine', '9000000009', '{}'::jsonb, $1) RETURNING id`, [store9, user9]
