@@ -8,6 +8,7 @@ import {
     updateCustomerProfile,
     changeCustomerPassword,
 } from '../services/customerService';
+import { idbAuth } from '../utils/idbAuth';
 
 const CustomerAuthContext = createContext();
 
@@ -19,6 +20,12 @@ export const useCustomerAuth = () => useContext(CustomerAuthContext);
  * Deliberately separate from AuthContext (admin): the two sessions live in
  * different cookies, so signing in as a customer never disturbs an admin
  * session and vice versa.
+ *
+ * Sessions are cookie-backed (httpOnly customer_jwt). Because iPhone/Safari
+ * can drop third-party/SameSite cookies (ITP, cross-domain frontend↔API), a
+ * mirror of the logged-in user is kept in IndexedDB so a refresh does not kick
+ * the customer back to the login screen when the cookie is unavailable. The
+ * IndexedDB copy is a soft restore: API calls still need the cookie.
  */
 export const CustomerAuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
@@ -28,7 +35,15 @@ export const CustomerAuthProvider = ({ children }) => {
         try {
             setUser(await fetchCustomer());
         } catch {
-            setUser(null);
+            // Cookie-based check failed (e.g. cookie blocked on iPhone). Fall
+            // back to the IndexedDB-mirrored session so the user is not sent
+            // back to the login screen on refresh.
+            const restored = await idbAuth.getUser('customer');
+            if (restored) {
+                setUser(restored);
+            } else {
+                setUser(null);
+            }
         } finally {
             setLoading(false);
         }
@@ -39,11 +54,16 @@ export const CustomerAuthProvider = ({ children }) => {
     }, [refresh]);
 
     const register = async (payload) => {
-        setUser(await registerCustomer(payload));
+        const created = await registerCustomer(payload);
+        setUser(created);
+        await idbAuth.setUser('customer', created);
     };
 
     const login = async (email, password) => {
-        setUser(await loginCustomer(email, password));
+        const loggedIn = await loginCustomer(email, password);
+        setUser(loggedIn);
+        await idbAuth.setUser('customer', loggedIn);
+        return loggedIn;
     };
 
     const logout = async () => {
@@ -51,6 +71,7 @@ export const CustomerAuthProvider = ({ children }) => {
             await logoutCustomer();
         } finally {
             setUser(null);
+            await idbAuth.clearUser('customer');
         }
     };
 

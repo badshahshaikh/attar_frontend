@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { API_URL } from '../config/api';
+import { idbAuth } from '../utils/idbAuth';
 
 const AuthContext = createContext();
 
@@ -18,12 +19,28 @@ export const AuthProvider = ({ children }) => {
                 const data = await response.json();
                 if (data.authenticated) {
                     setUser(data.user);
+                    await idbAuth.setUser('admin', data.user);
+                } else {
+                    setUser(null);
                 }
+            } else {
+                // Cookie-based check failed (e.g. cookie blocked on iPhone).
+                // Fall back to the IndexedDB-mirrored session so a refresh does
+                // not kick the admin back to the login screen.
+                const restored = await idbAuth.getUser('admin');
+                if (restored) {
+                    setUser(restored);
+                } else {
+                    setUser(null);
+                }
+            }
+        } catch (error) {
+            const restored = await idbAuth.getUser('admin');
+            if (restored) {
+                setUser(restored);
             } else {
                 setUser(null);
             }
-        } catch (error) {
-            setUser(null);
         } finally {
             setLoading(false);
         }
@@ -46,6 +63,7 @@ export const AuthProvider = ({ children }) => {
         const data = await response.json();
         if (response.ok && data.success) {
             setUser(data.user);
+            await idbAuth.setUser('admin', data.user);
             return { success: true };
         } else {
             return { success: false, message: data.message || 'Login failed' };
@@ -61,6 +79,8 @@ export const AuthProvider = ({ children }) => {
             setUser(null);
         } catch (error) {
             console.error('Logout error:', error);
+        } finally {
+            await idbAuth.clearUser('admin');
         }
     };
 

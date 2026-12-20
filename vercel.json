@@ -9,6 +9,10 @@
       "destination": "/robots.txt"
     },
     {
+      "source": "/api/:path*",
+      "destination": "https://api.msfragrance.in/api/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
