@@ -2,7 +2,7 @@ import { writeFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { buildSitemapXml } from '../src/utils/sitemap.js';
 
-const API_URL = process.env.VITE_API_URL || 'http://localhost:5000';
+const API_URL = process.env.VITE_API_URL || '';
 const SITE_URL = process.env.SITE_URL || 'https://msfragrance.in';
 const OUT = resolve(process.cwd(), 'public', 'sitemap.xml');
 const VERCEL_JSON = resolve(process.cwd(), 'vercel.json');

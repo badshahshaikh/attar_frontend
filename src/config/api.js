@@ -1,4 +1,4 @@
-export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+export const API_URL = import.meta.env.VITE_API_URL || '';
 
 // Multi-tenancy (P0-03): tell the API which storefront host the request came
 // from. Public, non-auth information (just window.location.hostname); the
