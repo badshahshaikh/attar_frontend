@@ -1,8 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const API_BASE = (process.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
+const API_BASE = process.env.VITE_API_URL
+  ? (process.env.VITE_API_URL.replace(/\/$/, ''))
+  : null;
 const DIST_DIR = path.resolve(process.cwd(), 'dist');
+const HAS_API = Boolean(API_BASE);
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -94,6 +97,18 @@ async function getSeo(route) {
 }
 
 async function prerenderRoute(route, template) {
+  if (!HAS_API) {
+    // No backend API configured at build time (same-origin proxy via Vercel).
+    // Write the SPA shell; client-side routing + IndexedDB auth handle SEO/auth
+    // at runtime through the /api proxy.
+    const clean = route === '/' ? '' : route.replace(/^\/+/, '');
+    const outDir = clean ? path.join(DIST_DIR, clean) : DIST_DIR;
+    fs.mkdirSync(outDir, { recursive: true });
+    const outFile = path.join(outDir, 'index.html');
+    fs.writeFileSync(outFile, template, 'utf8');
+    console.log(`[prerender] Wrote SPA shell ${route} -> ${path.relative(DIST_DIR, outFile)}`);
+    return true;
+  }
   let data;
   try {
     data = await getSeo(route);
@@ -124,10 +139,9 @@ async function prerenderRoute(route, template) {
 
 async function main() {
   if (!process.env.VITE_API_URL) {
-    console.warn(
-      '[prerender] WARNING: VITE_API_URL is not set. Falling back to http://localhost:5000. ' +
-      'Prerendering will fail unless the backend is running locally. ' +
-      'Set VITE_API_URL (e.g. https://attar-backend-vert.vercel.app) in your build environment.'
+    console.log(
+      '[prerender] VITE_API_URL not set — using SPA shell prerendering ' +
+      '(same-origin /api proxy via Vercel at runtime).'
     );
   }
   if (!fs.existsSync(DIST_DIR)) {
