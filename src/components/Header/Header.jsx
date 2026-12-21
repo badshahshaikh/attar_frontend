@@ -384,7 +384,13 @@ const Header = () => {
                     {/* Mobile Actions Row */}
                     <div className="mobile-actions-row">
                         <div className="mobile-actions-left">
-                            <button className="mobile-menu-btn" onClick={() => setIsMobileMenuOpen(true)}>
+                            <button
+                                type="button"
+                                className="mobile-menu-btn"
+                                aria-label="Open menu"
+                                aria-expanded={isMobileMenuOpen}
+                                onClick={() => setIsMobileMenuOpen(true)}
+                            >
                                 <Menu size={20} />
                             </button>
                             <div ref={mobileSearchRef} className="search-container">
@@ -480,7 +486,12 @@ const Header = () => {
                 <div className={`mobile-nav-drawer ${isMobileMenuOpen ? 'open' : ''}`}>
                     <div className="mobile-nav-header">
                         <span className="mobile-nav-title">Menu</span>
-                        <button className="close-mobile-nav" onClick={() => setIsMobileMenuOpen(false)}>
+                        <button
+                            type="button"
+                            className="close-mobile-nav"
+                            aria-label="Close menu"
+                            onClick={() => setIsMobileMenuOpen(false)}
+                        >
                             <X size={24} />
                         </button>
                     </div>

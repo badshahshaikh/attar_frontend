@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import PageLoader from '../../components/PageLoader/PageLoader';
@@ -8,22 +8,26 @@ import './Home.css';
 
 const heroSlides = [
     {
-        // eyebrow: 'THE ART OF FRAGRANCE',
-        // headline: 'Timeless attars, rooted in tradition.',
-        // description: 'Pure Indian perfumery for evenings, rituals and everyday wear.',
+        id: 'royal-oud',
+        eyebrow: 'The art of authentic attars',
+        headline: 'Timeless attars, rooted in tradition.',
+        description: 'Discover pure, non-alcoholic fragrances crafted for evening rituals and everyday wear.',
         cta: 'Explore Collection',
         secondary: 'Shop Attars',
         image: '/Eight Royal Oud Attar Label Designs.png',
-        target: '/shop'
+        target: '/shop',
+        secondaryTarget: '/shop?collection=Attar'
     },
     {
-        // eyebrow: 'SIGNATURE SCENTS',
-        // headline: 'Rose, musk and sandalwood in every drop.',
-        // description: 'Warm, intimate fragrances inspired by Indian gardens and sacred evenings.',
+        id: 'citrus-oud',
+        eyebrow: 'Signature scents',
+        headline: 'Rose, musk and sandalwood in every drop.',
+        description: 'Warm, intimate fragrances inspired by Indian gardens and sacred evenings.',
         cta: 'Browse Bestsellers',
         secondary: 'Shop Attars',
         image: '/Citrus Oud Perfume in Rippling Blue Water.png',
-        target: '/shop'
+        target: '/shop?collection=best-sellers',
+        secondaryTarget: '/shop'
     }
 ];
 
@@ -39,7 +43,6 @@ const Home = () => {
     const [currentSlide, setCurrentSlide] = useState(0);
     const [prevSlide, setPrevSlide] = useState(null);
     const [isAnimating, setIsAnimating] = useState(false);
-    const [direction, setDirection] = useState('next');
     const [isPaused, setIsPaused] = useState(false);
     const [isDragging, setIsDragging] = useState(false);
     const [cursorVisible, setCursorVisible] = useState(false);
@@ -49,6 +52,22 @@ const Home = () => {
     const cursorRef = useRef(null);
     const sliderRef = useRef(null);
 
+    const transitionToSlide = useCallback((index) => {
+        if (isAnimating || index === currentSlide) return;
+        setPrevSlide(currentSlide);
+        setIsAnimating(true);
+        setCurrentSlide(index);
+        window.setTimeout(() => setIsAnimating(false), 700);
+    }, [currentSlide, isAnimating]);
+
+    const handleSlideChange = useCallback((dir) => {
+        if (isAnimating) return;
+        const nextIndex = dir === 'next'
+            ? (currentSlide + 1) % heroSlides.length
+            : (currentSlide - 1 + heroSlides.length) % heroSlides.length;
+        transitionToSlide(nextIndex);
+    }, [currentSlide, isAnimating, transitionToSlide]);
+
     useEffect(() => {
         const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
         if (mediaQuery.matches || isPaused || isDragging) {
@@ -57,10 +76,10 @@ const Home = () => {
 
         const timer = window.setTimeout(() => {
             handleSlideChange('next');
-        }, 2000);
+        }, 5000);
 
         return () => window.clearTimeout(timer);
-    }, [currentSlide, isPaused, isDragging]);
+    }, [currentSlide, isPaused, isDragging, handleSlideChange]);
 
     const categories = useMemo(() => {
         const uniqueCategories = [...new Set(products.map(product => product.fragranceType))];
@@ -94,7 +113,7 @@ const Home = () => {
         }
     };
 
-    const handlePointerUp = (e) => {
+    const handlePointerUp = (_e) => {
         if (!isDragging) return;
         const delta = dragDelta.current;
         if (Math.abs(delta) > 50) {
@@ -123,18 +142,6 @@ const Home = () => {
         }
     };
 
-    const handleSlideChange = (dir) => {
-        if (isAnimating) return;
-        setDirection(dir);
-        setPrevSlide(currentSlide);
-        setIsAnimating(true);
-        setCurrentSlide(prev => {
-            if (dir === 'next') return (prev + 1) % heroSlides.length;
-            return (prev - 1 + heroSlides.length) % heroSlides.length;
-        });
-        window.setTimeout(() => setIsAnimating(false), 700);
-    };
-
     if (loading) {
         return (
             <main className="home-page">
@@ -156,8 +163,8 @@ const Home = () => {
     return (
         <main className="home-page">
             <script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify({"@context":"https://schema.org","@type":"Organization","name":"MS Fragrance","url":"https://msfragrance.in","description":"Pure attars and natural fragrances in India."})}} />
-            <h1>Pure Attars &amp; Natural Fragrances Online in India</h1>
-            <p>MS Fragrance offers pure attars and natural fragrances delivered across India.</p>
+            <h1 className="visually-hidden">Pure Attars &amp; Natural Fragrances Online in India</h1>
+            <p className="visually-hidden">MS Fragrance offers pure attars and natural fragrances delivered across India.</p>
             <section
                 className="home-hero"
                 aria-label="Featured fragrance highlights"
@@ -180,7 +187,7 @@ const Home = () => {
                 >
                     {heroSlides.map((slide, index) => (
                         <div
-                            key={slide.headline}
+                            key={slide.id}
                             className={`hero-slide ${index === currentSlide ? 'active' : ''} ${isAnimating && index === prevSlide ? 'leaving' : ''}`}
                             aria-hidden={index !== currentSlide}
                         >
@@ -188,46 +195,74 @@ const Home = () => {
                                 src={slide.image}
                                 alt={slide.headline}
                                 className="hero-slide-image"
-                                style={{ objectPosition: index === 0 ? 'center center' : index === 1 ? 'center center' : 'center center' }}
                                 loading={index === 0 ? 'eager' : 'lazy'}
                                 fetchPriority={index === 0 ? 'high' : undefined}
                                 decoding="async"
                                 draggable={false}
                             />
-                            <div
-                                ref={cursorRef}
-                                className={`hero-cursor ${cursorVisible ? 'visible' : ''}`}
-                            >
-                                DRAG
-                            </div>
                             <div className="container hero-inner">
                                 <div className="hero-content">
-                                    <span className="eyebrow">{slide.eyebrow}</span>
-                                    <h1>{slide.headline}</h1>
-                                    {/* <p>{slide.description}</p> */}
+                                    <span className="eyebrow hero-eyebrow">{slide.eyebrow}</span>
+                                    <h2 className="hero-title">{slide.headline}</h2>
+                                    <p className="hero-description">{slide.description}</p>
 
                                     <div className="hero-actions">
-                                        {/* <Link to={slide.target} className="btn btn-primary hero-primary">{slide.cta}</Link> */}
-                                        {/* <Link to="/shop?collection=Floral" className="btn btn-outline hero-secondary">{slide.secondary}</Link> */}
+                                        <Link
+                                            to={slide.target}
+                                            className="btn hero-primary"
+                                            tabIndex={index === currentSlide ? 0 : -1}
+                                        >
+                                            {slide.cta}
+                                        </Link>
+                                        <Link
+                                            to={slide.secondaryTarget}
+                                            className="btn hero-secondary"
+                                            tabIndex={index === currentSlide ? 0 : -1}
+                                        >
+                                            {slide.secondary}
+                                        </Link>
                                     </div>
                                 </div>
                             </div>
                         </div>
                     ))}
+                    <div
+                        ref={cursorRef}
+                        className={`hero-cursor ${cursorVisible ? 'visible' : ''}`}
+                        aria-hidden="true"
+                    >
+                        DRAG
+                    </div>
                 </div>
                 <div className="container hero-controls" aria-label="Hero controls">
-                    <div className="hero-dots" role="tablist" aria-label="Choose a slide">
+                    <button
+                        type="button"
+                        className="hero-arrow"
+                        onClick={() => handleSlideChange('prev')}
+                        aria-label="Previous slide"
+                    >
+                        <ChevronLeft size={18} strokeWidth={1.5} />
+                    </button>
+                    <div className="hero-dots" role="group" aria-label="Choose a slide">
                         {heroSlides.map((slide, index) => (
                             <button
-                                key={`${slide.headline}-dot`}
+                                key={`${slide.id}-dot`}
                                 type="button"
                                 className={`hero-dot ${index === currentSlide ? 'active' : ''}`}
-                                onClick={() => setCurrentSlide(index)}
-                                aria-label={`Show slide ${index + 1}`}
+                                onClick={() => transitionToSlide(index)}
+                                aria-label={`Show slide ${index + 1}: ${slide.headline}`}
                                 aria-pressed={index === currentSlide}
                             />
                         ))}
                     </div>
+                    <button
+                        type="button"
+                        className="hero-arrow"
+                        onClick={() => handleSlideChange('next')}
+                        aria-label="Next slide"
+                    >
+                        <ChevronRight size={18} strokeWidth={1.5} />
+                    </button>
                 </div>
             </section>
 
@@ -250,7 +285,14 @@ const Home = () => {
                                 to={`/shop?collection=${encodeURIComponent(category)}`}
                                 className="category-card"
                             >
-                                <img src={categoryProduct.imageUrl} alt={category} loading="lazy" decoding="async" />
+                                <img
+                                    src={categoryProduct.imageUrl}
+                                    alt={category}
+                                    width="600"
+                                    height="400"
+                                    loading="lazy"
+                                    decoding="async"
+                                />
                                 <div className="category-card-overlay">
                                     <span>Collection</span>
                                     <h3>{category}</h3>
@@ -319,6 +361,8 @@ const Home = () => {
                                 <img
                                     src={`https://img.youtube.com/vi/${video.id}/hqdefault.jpg`}
                                     alt={video.title}
+                                    width="480"
+                                    height="360"
                                     loading="lazy"
                                     decoding="async"
                                 />
@@ -331,9 +375,22 @@ const Home = () => {
             </section>
 
             {activeVideo && (
-                <div className="video-modal" onClick={() => setActiveVideo(null)}>
+                <div
+                    className="video-modal"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={activeVideo.title}
+                    onClick={() => setActiveVideo(null)}
+                >
                     <div className="video-modal-content" onClick={(e) => e.stopPropagation()}>
-                        <button type="button" className="video-modal-close" onClick={() => setActiveVideo(null)}>×</button>
+                        <button
+                            type="button"
+                            className="video-modal-close"
+                            aria-label="Close video"
+                            onClick={() => setActiveVideo(null)}
+                        >
+                            ×
+                        </button>
                         <iframe
                             src={`https://www.youtube.com/embed/${activeVideo.id}?autoplay=1`}
                             title={activeVideo.title}

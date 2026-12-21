@@ -69,7 +69,7 @@
 
 .desktop-logo img {
     display: block;
-    width: 95px;
+    width: 68px;
     height: auto;
 }
 
@@ -118,7 +118,7 @@
 }
 
 .mobile-brand-logo img {
-    width: clamp(60px, 8vw, 32px);
+    width: clamp(42px, 12vw, 60px);
     height: auto;
 }
 
@@ -168,8 +168,8 @@
 .nav-links a,
 .nav-link-btn {
     position: relative;
-    font-size: 0.72rem;
-    letter-spacing: 0.12em;
+    font-size: 0.78rem;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
     color: #f5f0e8;
     padding: 10px 0;

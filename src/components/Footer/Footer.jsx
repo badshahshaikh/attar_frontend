@@ -24,14 +24,14 @@ const Footer = () => {
                     <div className="footer-grid">
                         <div className="footer-brand">
                             <Link to="/" className="footer-logo">
-                                <img src="/ms-fragrance-logo.png" alt="MS Fragrance" loading="lazy" decoding="async" />
+                                <img src="/ms-fragrance-logo.png" alt="MS Fragrance" width="1254" height="1254" loading="lazy" decoding="async" />
                             </Link>
                             <p className="brand-description">
                                 The art of pure, non-alcoholic perfumery. We source the finest natural ingredients to craft timeless fragrance experiences for the modern connoisseur.
                             </p>
                         </div>
                         <div className="footer-links">
-                            <h4 className="footer-title">Explore</h4>
+                            <h3 className="footer-title">Explore</h3>
                             <ul>
                                 <li><Link to="/">Shop All</Link></li>
                                 <li><Link to="/collections">Collections</Link></li>
@@ -39,7 +39,7 @@ const Footer = () => {
                             </ul>
                         </div>
                         <div className="footer-links">
-                            <h4 className="footer-title">Customer Care</h4>
+                            <h3 className="footer-title">Customer Care</h3>
                             <ul>
                                 <li><Link to="/cart">My Cart</Link></li>
                                 <li><Link to="/wishlist">Wishlist</Link></li>
@@ -47,7 +47,7 @@ const Footer = () => {
                             </ul>
                         </div>
                         <div className="footer-links">
-                            <h4 className="footer-title">Get in Touch</h4>
+                            <h3 className="footer-title">Get in Touch</h3>
                             <ul className="footer-contact">
                                 <li>WhatsApp: <a href="https://wa.me/919876543210">+91 98765 43210</a></li>
                                 <li>Email: <a href="mailto:hello@rooh-attars.com">hello@rooh-attars.com</a></li>
@@ -71,7 +71,7 @@ const Footer = () => {
                     {/* Brand Section */}
                     <div className="footer-brand">
                         <Link to="/" className="footer-logo">
-                            <img src="/ms-fragrance-logo" alt={brand.name || 'MS Fragrance'} loading="lazy" decoding="async" />
+                            <img src="/ms-fragrance-logo.png" alt={brand.name || 'MS Fragrance'} width="1254" height="1254" loading="lazy" decoding="async" />
                         </Link>
                         <p className="brand-description">
                             {brand.description || 'The art of pure, non-alcoholic perfumery. We source the finest natural ingredients to craft timeless fragrance experiences for the modern connoisseur.'}
@@ -81,7 +81,7 @@ const Footer = () => {
                     {/* Navigation 1 */}
                     {links.shop !== false && (
                         <div className="footer-links">
-                            <h4 className="footer-title">Explore</h4>
+                            <h3 className="footer-title">Explore</h3>
                             <ul>
                                 {links.shop !== false && <li><Link to="/">Shop All</Link></li>}
                                 {links.collections !== false && <li><Link to="/collections">Collections</Link></li>}
@@ -92,7 +92,7 @@ const Footer = () => {
 
                     {/* Navigation 2 */}
                     <div className="footer-links">
-                        <h4 className="footer-title">Customer Care</h4>
+                        <h3 className="footer-title">Customer Care</h3>
                         <ul>
                             <li><Link to="/cart">My Cart</Link></li>
                             <li><Link to="/wishlist">Wishlist</Link></li>
@@ -102,7 +102,7 @@ const Footer = () => {
 
                     {/* Contact */}
                     <div className="footer-links">
-                        <h4 className="footer-title">Get in Touch</h4>
+                        <h3 className="footer-title">Get in Touch</h3>
                         <ul className="footer-contact">
                             {contact.whatsapp && (
                                 <li>WhatsApp: <a href={`https://wa.me/${contact.whatsapp.replace(/\D/g, '')}`}>{contact.whatsapp}</a></li>

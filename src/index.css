@@ -11,10 +11,11 @@
   /* Soft black */
   --color-text-secondary: #5A544F;
   /* Sophisticated gray */
-  --color-text-muted: #8F8883;
-  --color-accent: #8E7A63;
-  /* Warm taupe / goldish brown */
-  --color-accent-hover: #73614F;
+  --color-text-muted: #6F6862;
+  /* Sophisticated gray, darkened for AA contrast */
+  --color-accent: #735F4B;
+  /* Warm taupe / goldish brown, darkened for AA contrast */
+  --color-accent-hover: #5B4938;
   --color-border: #E5E1DA;
   --color-white: #FFFFFF;
   --color-success: #4A7A5D;
@@ -151,9 +152,28 @@ button {
 }
 
 /* Utilities */
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
 .container {
-  /* max-width: 1440px; */
+  width: 100%;
+  max-width: 1440px;
   padding: 0 24px;
+  margin-inline: auto;
 }
 
 @media (min-width: 768px) {

@@ -73,6 +73,8 @@ const ProductCard = ({ product }) => {
                         src={product.imageUrl}
                         alt={product.name}
                         className="product-image"
+                        width="400"
+                        height="500"
                         loading="lazy"
                         decoding="async"
                     />
