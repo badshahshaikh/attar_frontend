@@ -112,7 +112,7 @@ function createCorsOptions({ allowedOrigins = config.cors.allowedOrigins, allowe
     return {
         origin: createCorsOriginHandler({ allowedOrigins, allowedOriginPatterns }),
         methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-        allowedHeaders: ['Content-Type', 'Authorization'],
+        allowedHeaders: ['Content-Type', 'Authorization', 'X-Store-Host'],
         credentials: true,
     };
 }
@@ -140,7 +140,7 @@ function createTenantCorsMiddleware(options = {}) {
         return cors({
             origin: handler,
             methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-            allowedHeaders: ['Content-Type', 'Authorization'],
+            allowedHeaders: ['Content-Type', 'Authorization', 'X-Store-Host'],
             credentials: true,
         })(req, res, next);
     };

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import PageHeader from '../../components/admin/PageHeader';
 import DataTable from '../../components/admin/DataTable/DataTable';
 import { useToast } from '../../components/admin/ToastContext';
+import { API_URL } from '../../config/api';
 import '../../styles/admin/pages/admin.css';
 
 export default function Brands() {
@@ -18,7 +19,7 @@ export default function Brands() {
         setLoading(true);
         setError('');
         try {
-            const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/catalog/brands`);
+            const response = await fetch(`${API_URL}/api/catalog/brands`);
             if (!response.ok) throw new Error('Failed to load brands');
             const data = await response.json();
             setBrands(data);
@@ -41,7 +42,7 @@ export default function Brands() {
         }
 
         try {
-            const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/catalog/brands`, {
+            const response = await fetch(`${API_URL}/api/catalog/brands`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 credentials: 'include',
@@ -69,7 +70,7 @@ export default function Brands() {
         }
 
         try {
-            const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/catalog/brands/${editingBrand.id}`, {
+            const response = await fetch(`${API_URL}/api/catalog/brands/${editingBrand.id}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 credentials: 'include',
@@ -92,7 +93,7 @@ export default function Brands() {
         if (!window.confirm('Delete this brand? This will not affect existing products.')) return;
 
         try {
-            const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/catalog/brands/${id}`, {
+            const response = await fetch(`${API_URL}/api/catalog/brands/${id}`, {
                 method: 'DELETE',
                 credentials: 'include',
             });

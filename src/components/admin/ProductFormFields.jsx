@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { API_URL } from '../../config/api';
 
 export default function ProductFormFields({ values, onChange }) {
     const [brands, setBrands] = useState([]);
@@ -12,8 +13,8 @@ export default function ProductFormFields({ values, onChange }) {
         const loadCatalog = async () => {
             try {
                 const [brandsRes, categoriesRes] = await Promise.all([
-                    fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/catalog/brands`),
-                    fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/catalog/categories`),
+                    fetch(`${API_URL}/api/catalog/brands`),
+                    fetch(`${API_URL}/api/catalog/categories`),
                 ]);
                 if (brandsRes.ok && categoriesRes.ok) {
                     setBrands(await brandsRes.json());

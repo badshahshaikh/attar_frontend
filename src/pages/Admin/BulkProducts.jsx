@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import PageHeader from '../../components/admin/PageHeader';
 import { fetchProducts, bulkUpsertProducts } from '../../services/productService';
 import { useToast } from '../../components/admin/ToastContext';
+import { API_URL } from '../../config/api';
 import '../../styles/admin/pages/bulk-products.css';
 import '../../styles/admin/shared/admin-shared.css';
 // ─── constants ────────────────────────────────────────────────────────────────
@@ -24,8 +25,8 @@ function useCatalogData() {
         const loadCatalog = async () => {
             try {
                 const [brandsRes, categoriesRes] = await Promise.all([
-                    fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/catalog/brands`),
-                    fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/catalog/categories`),
+                    fetch(`${API_URL}/api/catalog/brands`),
+                    fetch(`${API_URL}/api/catalog/categories`),
                 ]);
                 if (brandsRes.ok && categoriesRes.ok) {
                     setBrands(await brandsRes.json());

@@ -10,6 +10,7 @@ import { fetchProducts } from '../../../services/productService';
 import { getProductUrl } from '../../../utils/productUrl';
 import { DEFAULT_SEO_SETTINGS, CORE_PAGE_PRESETS } from '../constants/defaultSeoSettings';
 import { validateSeoSettings, CORE_ROUTES, normalizeRoutePath } from '../validators/seoValidator';
+import { useToast } from '../../../components/admin/ToastContext';
 
 const EMPTY_FORM = { ...DEFAULT_SEO_SETTINGS };
 
@@ -22,6 +23,7 @@ function normalizeLoaded(record) {
 }
 
 export function useSeoSettings() {
+    const toast = useToast();
     const [settings, setSettings] = useState([]);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -201,6 +203,7 @@ export function useSeoSettings() {
         if (errors.length > 0) {
             setError('Please fix the highlighted fields.');
             setSuccess('');
+            toast.error('Please fix the highlighted fields.');
             focusFirstInvalid(fe);
             return false;
         }
@@ -209,9 +212,11 @@ export function useSeoSettings() {
             if (isCreating) {
                 await createSeoSetting(payload);
                 setSuccess('SEO setting created successfully.');
+                toast.success('SEO setting created successfully.');
             } else if (editing) {
                 await updateSeoSetting(editing.route_path, payload);
                 setSuccess('SEO setting updated successfully.');
+                toast.success('SEO setting updated successfully.');
             }
             await loadSettings();
             setEditing(null); setIsCreating(false); setShowJsonEditor(false);
@@ -220,6 +225,7 @@ export function useSeoSettings() {
         } catch (err) {
             const msg = err.details ? `${err.message}: ${Array.isArray(err.details) ? err.details.join(', ') : JSON.stringify(err.details)}` : (err.message || 'Failed to save SEO setting');
             setError(msg);
+            toast.error(msg);
             return false;
         } finally {
             setSaving(false);
@@ -241,13 +247,16 @@ export function useSeoSettings() {
         try {
             await deleteSeoSetting(route);
             setSuccess(`SEO setting for ${route} deleted.`);
+            toast.success(`SEO setting for ${route} deleted.`);
             setDeleteTarget(null);
             await loadSettings();
             if (editing && editing.route_path === route) {
                 setEditing(null); setIsCreating(false); setForm({ ...EMPTY_FORM }); setInitialForm({ ...EMPTY_FORM });
             }
         } catch (err) {
-            setError(err.message || 'Failed to delete SEO setting');
+            const message = err.message || 'Failed to delete SEO setting';
+            setError(message);
+            toast.error(message);
         } finally {
             setDeleting(false);
         }
@@ -257,24 +266,29 @@ export function useSeoSettings() {
         setJsonError('');
         let parsed;
         try { parsed = JSON.parse(jsonText); } catch (err) {
-            setJsonError(err.message ? `Invalid JSON: ${err.message}` : 'Invalid JSON format');
+            const message = err.message ? `Invalid JSON: ${err.message}` : 'Invalid JSON format';
+            setJsonError(message);
+            toast.error(message);
             return;
         }
         setForm(parsed);
         const errors = validateSeoSettings(parsed, { isUpdate: !isCreating });
         const fe = errors.fieldErrors || {};
         setFieldErrors(fe);
-        if (errors.length > 0) { setJsonError(errors.join(', ')); focusFirstInvalid(fe); return; }
+        if (errors.length > 0) { const message = errors.join(', '); setJsonError(message); toast.error(message); focusFirstInvalid(fe); return; }
         setSaving(true);
         try {
             if (isCreating) await createSeoSetting(parsed);
             else if (editing) await updateSeoSetting(editing.route_path, parsed);
             setSuccess('SEO setting saved successfully.');
+            toast.success('SEO setting saved successfully.');
             setShowJsonEditor(false);
             await loadSettings();
             setEditing(null); setIsCreating(false); setForm({ ...EMPTY_FORM }); setInitialForm({ ...EMPTY_FORM });
         } catch (err) {
-            setJsonError(err.message ? `Save failed: ${err.message}` : 'Save failed');
+            const message = err.message ? `Save failed: ${err.message}` : 'Save failed';
+            setJsonError(message);
+            toast.error(message);
         } finally {
             setSaving(false);
         }
@@ -303,8 +317,10 @@ export function useSeoSettings() {
         const parts = [];
         if (results.created.length) parts.push(`Created: ${results.created.join(', ')}`);
         if (results.existing.length) parts.push(`Already existed: ${results.existing.join(', ')}`);
-        if (results.failed.length) { setError(`Some core pages could not be created: ${results.failed.join('; ')}`); }
-        setSuccess(parts.join('. ') || 'Core pages are up to date.');
+        if (results.failed.length) { const message = `Some core pages could not be created: ${results.failed.join('; ')}`; setError(message); toast.error(message); }
+        const successMessage = parts.join('. ') || 'Core pages are up to date.';
+        setSuccess(successMessage);
+        if (!results.failed.length) toast.success(successMessage);
         setAddingCore(false);
     };
 

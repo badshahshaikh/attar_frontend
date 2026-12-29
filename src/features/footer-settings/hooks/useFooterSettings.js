@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { getFooterSettings, updateFooterSettings } from '../../../services/footerSettingsService';
 import { DEFAULT_FOOTER_SETTINGS } from '../constants/defaultFooterSettings';
 import { validateFooterSettings } from '../validators/footerSettingsValidator';
+import { useToast } from '../../../components/admin/ToastContext';
 
 /**
  * useFooterSettings - Custom hook for footer settings business logic
@@ -16,6 +17,7 @@ import { validateFooterSettings } from '../validators/footerSettingsValidator';
  */
 
 export function useFooterSettings() {
+    const toast = useToast();
     const [settings, setSettings] = useState(DEFAULT_FOOTER_SETTINGS);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -66,8 +68,10 @@ export function useFooterSettings() {
     const handleSave = async () => {
         const errors = validateFooterSettings(settings);
         if (errors.length > 0) {
-            setError(errors.join(', '));
+            const message = errors.join(', ');
+            setError(message);
             setSuccess('');
+            toast.error(message);
             return;
         }
 
@@ -78,9 +82,12 @@ export function useFooterSettings() {
         try {
             await updateFooterSettings(settings);
             setSuccess('Footer settings updated successfully!');
+            toast.success('Footer settings updated successfully!');
             setJsonText(JSON.stringify(settings, null, 2));
         } catch (err) {
-            setError(err.message || 'Failed to update footer settings');
+            const message = err.message || 'Failed to update footer settings';
+            setError(message);
+            toast.error(message);
         } finally {
             setSaving(false);
         }
@@ -94,9 +101,12 @@ export function useFooterSettings() {
             setSaving(true);
             await updateFooterSettings(parsed);
             setSuccess('Footer settings updated successfully!');
+            toast.success('Footer settings updated successfully!');
             setShowJsonEditor(false);
         } catch (err) {
-            setJsonError('Invalid JSON format: ' + err.message);
+            const message = 'Invalid JSON format: ' + err.message;
+            setJsonError(message);
+            toast.error(message);
         } finally {
             setSaving(false);
         }

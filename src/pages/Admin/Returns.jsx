@@ -24,11 +24,13 @@ import ReturnsToolbar from './components/ReturnsToolbar';
 import ReturnStatusBadge from './components/ReturnStatusBadge';
 import ReturnDetailsModal from './components/ReturnDetailsModal';
 import CreateReturnModal from './components/CreateReturnModal';
+import { useToast } from '../../components/admin/ToastContext';
 
 // Returns admin page. This component owns all data fetching, modal state and
 // mutations; presentation is split into the components under ./components and
 // the pure helpers in ./returnsConstants + ./returnsFormat.
 export default function Returns() {
+    const toast = useToast();
     // ── List state (mirrors Orders.jsx) ──
     const [data, setData] = useState({ returns: [], pagination: {} });
     const [search, setSearch] = useState('');
@@ -193,7 +195,9 @@ export default function Returns() {
         const note = actionNote.trim();
         if (nextStatus === 'rejected' && !note) {
             setActionSuccess('');
-            setActionError('A reason is required when rejecting a return.');
+            const message = 'A reason is required when rejecting a return.';
+            setActionError(message);
+            toast.error(message);
             return;
         }
 
@@ -208,15 +212,17 @@ export default function Returns() {
             });
             applyDetail(result);
             setActionNote('');
-            setActionSuccess(`Status updated to ${statusLabel(nextStatus)}.`);
+            const message = `Status updated to ${statusLabel(nextStatus)}.`;
+            setActionSuccess(message);
+            toast.success(message);
         } catch (saveError) {
-            setActionError(
-                saveError.status === 403
-                    ? 'You do not have permission to update returns.'
-                    : saveError.status === 409
-                        ? 'This return changed elsewhere. Close it and reopen to see the latest state.'
-                        : saveError.message || 'Unable to update the status. Please try again.'
-            );
+            const message = saveError.status === 403
+                ? 'You do not have permission to update returns.'
+                : saveError.status === 409
+                    ? 'This return changed elsewhere. Close it and reopen to see the latest state.'
+                    : saveError.message || 'Unable to update the status. Please try again.';
+            setActionError(message);
+            toast.error(message);
         } finally {
             setActionBusy('');
         }
@@ -237,19 +243,19 @@ export default function Returns() {
             const restoredCount = Array.isArray(result.return.stockRestored)
                 ? result.return.stockRestored.length
                 : 0;
-            setActionSuccess(
-                restoredCount > 0
-                    ? `Inspection confirmed. Stock restored for ${restoredCount} line${restoredCount === 1 ? '' : 's'}.`
-                    : 'Inspection confirmed.'
-            );
+            const message = restoredCount > 0
+                ? `Inspection confirmed. Stock restored for ${restoredCount} line${restoredCount === 1 ? '' : 's'}.`
+                : 'Inspection confirmed.';
+            setActionSuccess(message);
+            toast.success(message);
         } catch (saveError) {
-            setActionError(
-                saveError.status === 403
-                    ? 'You do not have permission to update returns.'
-                    : saveError.status === 409
-                        ? 'This return changed elsewhere. Close it and reopen to see the latest state.'
-                        : saveError.message || 'Unable to confirm the inspection. Please try again.'
-            );
+            const message = saveError.status === 403
+                ? 'You do not have permission to update returns.'
+                : saveError.status === 409
+                    ? 'This return changed elsewhere. Close it and reopen to see the latest state.'
+                    : saveError.message || 'Unable to confirm the inspection. Please try again.';
+            setActionError(message);
+            toast.error(message);
         } finally {
             setActionBusy('');
         }
@@ -261,14 +267,18 @@ export default function Returns() {
 
         if (!refundVerified) {
             setRefundSuccess('');
-            setRefundError('Confirm that this refund has been verified before recording it.');
+            const message = 'Confirm that this refund has been verified before recording it.';
+            setRefundError(message);
+            toast.error(message);
             return;
         }
 
         const amount = Number(refundAmount);
         if (!Number.isFinite(amount) || amount <= 0) {
             setRefundSuccess('');
-            setRefundError('Enter a valid refund amount.');
+            const message = 'Enter a valid refund amount.';
+            setRefundError(message);
+            toast.error(message);
             return;
         }
 
@@ -278,7 +288,9 @@ export default function Returns() {
             const when = new Date(refundDate);
             if (Number.isNaN(when.getTime())) {
                 setRefundSuccess('');
-                setRefundError('Enter a valid refund date and time.');
+                const message = 'Enter a valid refund date and time.';
+                setRefundError(message);
+                toast.error(message);
                 return;
             }
             payload.refundedAt = when.toISOString();
@@ -291,17 +303,17 @@ export default function Returns() {
         try {
             const result = await recordRefund(detail.id, payload);
             applyDetail(result);
-            setRefundSuccess(
-                `Refund of ${formatMoney(result.return.refundAmount ?? amount)} recorded.`
-            );
+            const message = `Refund of ${formatMoney(result.return.refundAmount ?? amount)} recorded.`;
+            setRefundSuccess(message);
+            toast.success(message);
         } catch (saveError) {
-            setRefundError(
-                saveError.status === 403
-                    ? 'You do not have permission to record refunds.'
-                    : saveError.status === 409
-                        ? 'This return changed elsewhere. Close it and reopen to see the latest state.'
-                        : saveError.message || 'Unable to record the refund. Please try again.'
-            );
+            const message = saveError.status === 403
+                ? 'You do not have permission to record refunds.'
+                : saveError.status === 409
+                    ? 'This return changed elsewhere. Close it and reopen to see the latest state.'
+                    : saveError.message || 'Unable to record the refund. Please try again.';
+            setRefundError(message);
+            toast.error(message);
         } finally {
             setRefundBusy(false);
         }
@@ -422,15 +434,21 @@ export default function Returns() {
             .filter((line) => Number.isFinite(line.orderItemId) && line.quantity > 0);
 
         if (!items.length) {
-            setCreateError('Select at least one item and quantity to return.');
+            const message = 'Select at least one item and quantity to return.';
+            setCreateError(message);
+            toast.error(message);
             return;
         }
         if (!reason.trim()) {
-            setCreateError('Enter the reason for the return.');
+            const message = 'Enter the reason for the return.';
+            setCreateError(message);
+            toast.error(message);
             return;
         }
         if (!unopened) {
-            setCreateError('Confirm that the returned products are unopened.');
+            const message = 'Confirm that the returned products are unopened.';
+            setCreateError(message);
+            toast.error(message);
             return;
         }
 
@@ -447,19 +465,19 @@ export default function Returns() {
             });
 
             setCreateOpen(false);
-            setPageMessage(
-                `Return ${result.return.returnNumber} created for order #${result.return.orderNumber || pickedOrder.orderNumber}.`
-            );
+            const message = `Return ${result.return.returnNumber} created for order #${result.return.orderNumber || pickedOrder.orderNumber}.`;
+            setPageMessage(message);
+            toast.success(message);
             await load();
             handleView(result.return);
         } catch (saveError) {
-            setCreateError(
-                saveError.status === 403
-                    ? 'You do not have permission to create returns.'
-                    : saveError.status === 409
-                        ? 'The order changed while you were working on it. Pick it again and retry.'
-                        : saveError.message || 'Unable to create the return. Please try again.'
-            );
+            const message = saveError.status === 403
+                ? 'You do not have permission to create returns.'
+                : saveError.status === 409
+                    ? 'The order changed while you were working on it. Pick it again and retry.'
+                    : saveError.message || 'Unable to create the return. Please try again.';
+            setCreateError(message);
+            toast.error(message);
         } finally {
             setCreating(false);
         }

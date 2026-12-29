@@ -88,13 +88,18 @@ const developmentOrigins = [
 ];
 
 const configuredOrigins = [
+    // Local dev origins stay allowed in production too, so a developer's
+    // localhost frontend can call the production API without a CORS 403.
+    // (Previously gated to non-production, which rejected any
+    // http://localhost:5173 origin against the deployed backend.)
+    ...developmentOrigins,
     ...(isProduction
         ? [
             'https://attar-frontend-tau.vercel.app',
             'https://msfragrance.in',
             'https://www.msfragrance.in',
         ]
-        : developmentOrigins),
+        : []),
     ...(process.env.CORS_ORIGINS || '').split(','),
     process.env.FRONTEND_URL,
 ];
