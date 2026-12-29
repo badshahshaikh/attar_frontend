@@ -2,6 +2,7 @@ import React, { useCallback, useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import PageHeader from '../../components/admin/PageHeader';
 import { fetchProducts, bulkUpsertProducts } from '../../services/productService';
+import { useToast } from '../../components/admin/ToastContext';
 import '../../styles/admin/pages/bulk-products.css';
 import '../../styles/admin/shared/admin-shared.css';
 // ─── constants ────────────────────────────────────────────────────────────────
@@ -458,6 +459,7 @@ function ConfirmModal({ stats, onConfirm, onCancel }) {
 
 // ─── main page ────────────────────────────────────────────────────────────────
 export default function BulkProducts() {
+    const toast = useToast();
     const [rows, setRows] = useState(() => [emptyRow(), emptyRow(), emptyRow()]);
     const [loadingProducts, setLoadingProducts] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -548,7 +550,9 @@ export default function BulkProducts() {
     // ── save ────────────────────────────────────────────────────────────────
     const handleSaveClick = () => {
         if (!validateAll()) {
-            setFeedback({ type: 'error', message: 'Please fix the highlighted errors before saving.' });
+            const message = 'Please fix the highlighted errors before saving.';
+            setFeedback({ type: 'error', message });
+            toast.error(message);
             return;
         }
         setShowConfirm(true);
@@ -579,7 +583,9 @@ export default function BulkProducts() {
                     }
                 }
                 setRows(next);
-                setFeedback({ type: 'error', message: 'Validation failed on the server. See highlighted rows.' });
+                const message = 'Validation failed on the server. See highlighted rows.';
+                setFeedback({ type: 'error', message });
+                toast.error(message);
                 return;
             }
 
@@ -609,12 +615,16 @@ export default function BulkProducts() {
                 });
             });
 
+            const successMessage = `✓ Successfully created ${result.created} product(s) and updated ${result.updated} product(s).`;
             setFeedback({
                 type: 'success',
-                message: `✓ Successfully created ${result.created} product(s) and updated ${result.updated} product(s).`,
+                message: successMessage,
             });
+            toast.success(successMessage);
         } catch (err) {
-            setFeedback({ type: 'error', message: err.message || 'Failed to save products. No database changes were made.' });
+            const message = err.message || 'Failed to save products. No database changes were made.';
+            setFeedback({ type: 'error', message });
+            toast.error(message);
         } finally {
             setSaving(false);
         }
@@ -652,7 +662,7 @@ export default function BulkProducts() {
                         )}
                     </div>
                     <div className="bulk-bar-actions">
-                        <button type="button" className="btn btn-outline btn-small" onClick={() => validateAll()}>Validate</button>
+                        <button type="button" className="btn btn-outline btn-small" onClick={() => { if (validateAll()) toast.success('All rows are valid.'); else toast.error('Validation failed. See highlighted rows.'); }}>Validate</button>
                         <button type="button" className="btn btn-outline btn-small" onClick={resetChanges}>Reset Changes</button>
                         <button type="button" className="btn btn-outline btn-small" onClick={clearAll}>Clear All</button>
                         <button type="button" className="btn btn-primary" onClick={handleSaveClick} disabled={saving}>

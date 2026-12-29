@@ -4,6 +4,7 @@ import { createProduct, fetchProductById, updateProduct, uploadGeneratedProductI
 import { EMPTY_PRODUCT } from '../constants/productConstants';
 import { productToForm, formToProductPayload } from '../utils/productHelpers';
 import { validateProductForm } from '../validators/productValidator';
+import { useToast } from '../../../components/admin/ToastContext';
 
 /**
  * useProductForm - Custom hook for product form business logic
@@ -16,6 +17,7 @@ export function useProductForm() {
     const { id } = useParams();
     const editing = Boolean(id);
     const navigate = useNavigate();
+    const toast = useToast();
 
     const [values, setValues] = useState(EMPTY_PRODUCT);
     const [loading, setLoading] = useState(editing);
@@ -46,7 +48,9 @@ export function useProductForm() {
         const validation = validateProductForm(values);
 
         if (!validation.isValid) {
-            setError(Object.values(validation.errors).join(', '));
+            const message = Object.values(validation.errors).join(', ');
+            setError(message);
+            toast.error(message);
             return;
         }
 
@@ -84,6 +88,7 @@ export function useProductForm() {
                 await createProduct(payload);
             }
 
+            toast.success(editing ? 'Product updated successfully.' : 'Product created successfully.');
             navigate('/admin/products');
 
         } catch (saveError) {
@@ -91,13 +96,13 @@ export function useProductForm() {
             console.error('Status:', saveError?.status);
             console.error('Message:', saveError?.message);
 
-            setError(
-                saveError.status === 401
-                    ? 'Your session has expired. Please sign in again.'
-                    : saveError.status === 400
-                        ? saveError.message
-                        : 'Unable to save product. Please check the form and try again.'
-            );
+            const message = saveError.status === 401
+                ? 'Your session has expired. Please sign in again.'
+                : saveError.status === 400
+                    ? saveError.message
+                    : 'Unable to save product. Please check the form and try again.';
+            setError(message);
+            toast.error(message);
 
         } finally {
             setSaving(false);

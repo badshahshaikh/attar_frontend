@@ -10,6 +10,7 @@ import {
     fetchCustomerOrders,
     updateCustomer
 } from '../../services/adminUserService';
+import { useToast } from '../../components/admin/ToastContext';
 import './Customers.css';
 
 const formatDate = (value) => (
@@ -45,6 +46,7 @@ export const initials = (name) => {
 };
 
 export default function CustomerDetails() {
+    const toast = useToast();
     const { id } = useParams();
     const navigate = useNavigate();
     const [customer, setCustomer] = useState(null);
@@ -100,6 +102,7 @@ export default function CustomerDetails() {
         setFormError('');
         try {
             await updateCustomer(id, payload);
+            toast.success('Customer updated successfully.');
             setFormCustomer(null);
             setFormDirty(false);
             await load();
@@ -113,6 +116,7 @@ export default function CustomerDetails() {
                         : 'Failed to save customer.';
             setFormError(message);
             setError(message);
+            toast.error(message);
         } finally {
             setSaving(false);
         }

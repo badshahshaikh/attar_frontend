@@ -5,6 +5,7 @@ import { createCustomer, fetchCustomers } from '../../../services/adminUserServi
 import { fetchProductFacets, fetchProducts } from '../../../services/productService';
 import Modal from '../../../components/admin/Modal';
 import StatusBadge from '../../../components/admin/StatusBadge';
+import { useToast } from '../../../components/admin/ToastContext';
 
 const EMPTY_ADDRESS = {
     fullName: '',
@@ -112,6 +113,7 @@ function ManualOrderAddress({
 }
 
 export default function ManualOrderModal({ onClose, onCreated }) {
+    const toast = useToast();
     const formRef = useRef(null);
     const [customerTab, setCustomerTab] = useState('existing');
     const [customerSearch, setCustomerSearch] = useState('');
@@ -340,6 +342,7 @@ export default function ManualOrderModal({ onClose, onCreated }) {
         const clientErrors = validateNewCustomer();
         if (Object.keys(clientErrors).length > 0) {
             setNewCustomerErrors(clientErrors);
+            toast.error('Please fix the highlighted fields.');
             return;
         }
 
@@ -351,11 +354,13 @@ export default function ManualOrderModal({ onClose, onCreated }) {
                 ...(newCustomer.email.trim() ? { email: newCustomer.email.trim() } : {}),
             });
             chooseCustomer(result.customer);
+            toast.success('Customer created successfully.');
             setNewCustomer({ fullName: '', email: '', phone: '' });
             setNewCustomerErrors({});
             setCustomerTab('existing');
         } catch (createError) {
             const message = createError.message || 'Unable to create customer.';
+            toast.error(message);
             const lower = message.toLowerCase();
             if (lower.includes('email')) {
                 setNewCustomerErrors({ email: message });
@@ -375,7 +380,9 @@ export default function ManualOrderModal({ onClose, onCreated }) {
         if (!selectedProduct) return;
         const available = Number(selectedProduct.stockQuantity) || 0;
         if (selectedProduct.inStock === false || available < Number(quantity)) {
-            setError(`Only ${available} unit(s) are currently available.`);
+            const message = `Only ${available} unit(s) are currently available.`;
+            setError(message);
+            toast.error(message);
             return;
         }
         const chosenVariant = variant || availableVariants[0] || 'Standard';
@@ -449,7 +456,10 @@ export default function ManualOrderModal({ onClose, onCreated }) {
     const handleSubmit = async event => {
         event.preventDefault();
         setError('');
-        if (!validateForm()) return;
+        if (!validateForm()) {
+            toast.error('Please fix the highlighted fields.');
+            return;
+        }
 
         setSaving(true);
         try {
@@ -475,7 +485,9 @@ export default function ManualOrderModal({ onClose, onCreated }) {
             });
             onCreated(result.order);
         } catch (createError) {
-            setError(createError.message || 'Unable to create the order.');
+            const message = createError.message || 'Unable to create the order.';
+            setError(message);
+            toast.error(message);
         } finally {
             setSaving(false);
         }

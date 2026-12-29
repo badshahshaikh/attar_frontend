@@ -2,9 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import PageHeader from '../../components/admin/PageHeader';
 import DataTable from '../../components/admin/DataTable/DataTable';
+import { useToast } from '../../components/admin/ToastContext';
 import '../../styles/admin/pages/admin.css';
 
 export default function Brands() {
+    const toast = useToast();
     const [brands, setBrands] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -33,7 +35,10 @@ export default function Brands() {
 
     const handleAdd = async (e) => {
         e.preventDefault();
-        if (!newBrandName.trim()) return;
+        if (!newBrandName.trim()) {
+            toast.error('Enter a brand name.');
+            return;
+        }
 
         try {
             const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/catalog/brands`, {
@@ -48,15 +53,20 @@ export default function Brands() {
             }
             setNewBrandName('');
             setShowAddForm(false);
+            toast.success('Brand created successfully.');
             loadBrands();
         } catch (err) {
             setError(err.message);
+            toast.error(err.message);
         }
     };
 
     const handleEdit = async (e) => {
         e.preventDefault();
-        if (!editingBrand || !editingBrand.name.trim()) return;
+        if (!editingBrand || !editingBrand.name.trim()) {
+            toast.error('Enter a brand name.');
+            return;
+        }
 
         try {
             const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/catalog/brands/${editingBrand.id}`, {
@@ -70,9 +80,11 @@ export default function Brands() {
                 throw new Error(error.error || 'Failed to update brand');
             }
             setEditingBrand(null);
+            toast.success('Brand updated successfully.');
             loadBrands();
         } catch (err) {
             setError(err.message);
+            toast.error(err.message);
         }
     };
 
@@ -88,9 +100,11 @@ export default function Brands() {
                 const error = await response.json();
                 throw new Error(error.error || 'Failed to delete brand');
             }
+            toast.success('Brand deleted successfully.');
             loadBrands();
         } catch (err) {
             setError(err.message);
+            toast.error(err.message);
         }
     };
 

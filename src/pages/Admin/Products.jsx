@@ -6,6 +6,7 @@ import Pagination from '../../components/admin/Pagination/Pagination';
 import SearchField from '../../components/admin/SearchField';
 import { deleteProduct, deleteProducts, fetchProducts } from '../../services/productService';
 import { isProductAvailable } from '../../utils/stock';
+import { useToast } from '../../components/admin/ToastContext';
 
 const inrNumber = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
 const formatMoney = (value) => `₹${inrNumber.format(Number(value || 0))}`;
@@ -39,6 +40,7 @@ function SelectAllProductsCheckbox({ checked, indeterminate, disabled, onChange 
 }
 
 export default function Products() {
+    const toast = useToast();
     const [data, setData] = useState({ products: [], pagination: {} });
     const [search, setSearch] = useState('');
     const [page, setPage] = useState(1);
@@ -87,8 +89,13 @@ export default function Products() {
                 next.delete(product.id);
                 return next;
             });
+            toast.success(`Deleted "${product.name}".`);
             await load();
-        } catch (deleteError) { setError(deleteError.status === 401 ? 'Your session has expired. Please sign in again.' : deleteError.message); } finally { setDeletingId(null); }
+        } catch (deleteError) {
+            const message = deleteError.status === 401 ? 'Your session has expired. Please sign in again.' : deleteError.message;
+            setError(message);
+            toast.error(message);
+        } finally { setDeletingId(null); }
     };
 
     const handleToggleSelect = (id, checked) => {
@@ -134,18 +141,18 @@ export default function Products() {
 
             const deletedCount = result.deletedCount ?? deletedIds.size;
             const missingCount = notFoundIds.size;
-            setNotice(
-                missingCount > 0
-                    ? `Deleted ${deletedCount} product${deletedCount === 1 ? '' : 's'}. ${missingCount} selected product${missingCount === 1 ? ' was' : 's were'} no longer found.`
-                    : `Deleted ${deletedCount} product${deletedCount === 1 ? '' : 's'}.`
-            );
+            const noticeMessage = missingCount > 0
+                ? `Deleted ${deletedCount} product${deletedCount === 1 ? '' : 's'}. ${missingCount} selected product${missingCount === 1 ? ' was' : 's were'} no longer found.`
+                : `Deleted ${deletedCount} product${deletedCount === 1 ? '' : 's'}.`;
+            setNotice(noticeMessage);
+            toast.success(noticeMessage);
             await load();
         } catch (bulkError) {
-            setError(
-                bulkError.status === 401
-                    ? 'Your session has expired. Please sign in again.'
-                    : bulkError.message || 'Failed to delete selected products.'
-            );
+            const message = bulkError.status === 401
+                ? 'Your session has expired. Please sign in again.'
+                : bulkError.message || 'Failed to delete selected products.';
+            setError(message);
+            toast.error(message);
         } finally {
             setBulkDeleting(false);
         }

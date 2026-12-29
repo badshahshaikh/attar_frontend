@@ -1,7 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { uploadProductImage } from '../../services/productService';
+import { useToast } from './ToastContext';
 
 export default function ImageUpload({ imageUrl, productId, onUploaded }) {
+    const toast = useToast();
     const inputRef = useRef(null);
     const [uploading, setUploading] = useState(false);
     const [error, setError] = useState('');
@@ -14,8 +16,11 @@ export default function ImageUpload({ imageUrl, productId, onUploaded }) {
         try {
             const data = await uploadProductImage(file, productId);
             onUploaded(data.imageUrl);
+            toast.success('Image uploaded successfully.');
         } catch (uploadError) {
-            setError(uploadError.status === 401 ? 'Your session has expired. Please sign in again.' : uploadError.message);
+            const message = uploadError.status === 401 ? 'Your session has expired. Please sign in again.' : uploadError.message;
+            setError(message);
+            toast.error(message);
         } finally {
             setUploading(false);
             if (inputRef.current) inputRef.current.value = '';

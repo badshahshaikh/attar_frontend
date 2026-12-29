@@ -12,6 +12,7 @@ import {
     saveBlob,
 } from '../../features/admin/orders/utils/invoiceShare';
 import ManualOrderModal from './components/ManualOrderModal';
+import { useToast } from '../../components/admin/ToastContext';
 import '../../styles/admin/pages/orders.css';
 
 const STATUS_LABELS = {
@@ -69,6 +70,7 @@ const paymentLabel = (paymentStatus) => {
 };
 
 export default function Orders() {
+        const toast = useToast();
         const [data, setData] = useState({ orders: [], pagination: {} });
         const [search, setSearch] = useState('');
         const [statusFilter, setStatusFilter] = useState('');
@@ -148,7 +150,9 @@ export default function Orders() {
 
         const handleManualOrderCreated = async (order) => {
             setShowCreateOrder(false);
-            setNotice(`Order #${order.orderNumber} created successfully.`);
+            const message = `Order #${order.orderNumber} created successfully.`;
+            setNotice(message);
+            toast.success(message);
             await load();
             await handleView(order);
         };
@@ -194,17 +198,17 @@ export default function Orders() {
                     setSelectedOrder(prev => ({ ...prev, status: updated.status, paymentStatus: updated.paymentStatus }));
                 }
 
-                setStatusSuccess(
-                    field === 'status'
-                        ? `Order status updated to ${statusLabel(updated.status)}.`
-                        : `Payment status updated to ${paymentLabel(updated.paymentStatus)}.`
-                );
+                const successMessage = field === 'status'
+                    ? `Order status updated to ${statusLabel(updated.status)}.`
+                    : `Payment status updated to ${paymentLabel(updated.paymentStatus)}.`;
+                setStatusSuccess(successMessage);
+                toast.success(successMessage);
             } catch (saveError) {
-                setStatusError(
-                    saveError.status === 403
-                        ? 'You do not have permission to update orders.'
-                        : saveError.message || 'Unable to update status. Please try again.'
-                );
+                const message = saveError.status === 403
+                    ? 'You do not have permission to update orders.'
+                    : saveError.message || 'Unable to update status. Please try again.';
+                setStatusError(message);
+                toast.error(message);
                 // Re-open the detail so the dropdown reflects the persisted value
                 // (the optimistic UI is reverted by re-reading on next open; here
                 // we simply leave the select bound to `detail`, which is unchanged).
@@ -227,7 +231,9 @@ export default function Orders() {
 
                 if (!orderId) {
                     setInvoiceMessage('');
-                    setInvoiceError('Order details are not available yet. Please try again.');
+                    const message = 'Order details are not available yet. Please try again.';
+                    setInvoiceError(message);
+                    toast.error(message);
                     return;
                 }
 
@@ -238,15 +244,17 @@ export default function Orders() {
                 try {
                     const { blob, filename } = await downloadInvoice(orderId);
                     saveBlob(blob, filename);
-                    setInvoiceMessage(`Invoice ${filename} downloaded.`);
+                    const message = `Invoice ${filename} downloaded.`;
+                    setInvoiceMessage(message);
+                    toast.success(message);
                 } catch (downloadError) {
-                    setInvoiceError(
-                        downloadError.status === 403
-                            ? 'You do not have permission to download invoices.'
-                            : downloadError.status === 404
-                                ? 'This order no longer exists.'
-                                : downloadError.message || 'Unable to generate the invoice.'
-                    );
+                    const message = downloadError.status === 403
+                        ? 'You do not have permission to download invoices.'
+                        : downloadError.status === 404
+                            ? 'This order no longer exists.'
+                            : downloadError.message || 'Unable to generate the invoice.';
+                    setInvoiceError(message);
+                    toast.error(message);
                 } finally {
                     setInvoiceBusy('');
                 }
@@ -263,7 +271,9 @@ export default function Orders() {
 
                 if (!orderId) {
                     setInvoiceMessage('');
-                    setInvoiceError('Order details are not available yet. Please try again.');
+                    const message = 'Order details are not available yet. Please try again.';
+                    setInvoiceError(message);
+                    toast.error(message);
                     return;
                 }
 
@@ -273,6 +283,7 @@ export default function Orders() {
                 if (!normalized.valid) {
                     setInvoiceMessage('');
                     setInvoiceError(normalized.reason);
+                    toast.error(normalized.reason);
                     return;
                 }
 
@@ -293,17 +304,17 @@ export default function Orders() {
                     });
 
                     window.open(buildWhatsAppInvoiceUrl(normalized.e164, message), '_blank', 'noopener,noreferrer');
-                    setInvoiceMessage(
-                        `Invoice ${filename} downloaded. The customer's WhatsApp chat is open — attach the downloaded PDF and send the message.`
-                    );
+                    const successMessage = `Invoice ${filename} downloaded. The customer's WhatsApp chat is open — attach the downloaded PDF and send the message.`;
+                    setInvoiceMessage(successMessage);
+                    toast.success(successMessage);
                 } catch (shareError) {
-                    setInvoiceError(
-                        shareError.status === 403
-                            ? 'You do not have permission to download invoices.'
-                            : shareError.status === 404
-                                ? 'This order no longer exists.'
-                                : shareError.message || 'Unable to prepare the invoice for sharing.'
-                    );
+                    const errorMessage = shareError.status === 403
+                        ? 'You do not have permission to download invoices.'
+                        : shareError.status === 404
+                            ? 'This order no longer exists.'
+                            : shareError.message || 'Unable to prepare the invoice for sharing.';
+                    setInvoiceError(errorMessage);
+                    toast.error(errorMessage);
                 } finally {
                     setInvoiceBusy('');
                 }

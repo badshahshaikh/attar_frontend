@@ -8,10 +8,12 @@ import { useProductForm } from '../../features/products/hooks/useProductForm';
 import '../../styles/admin/shared/admin-shared.css';
 import './ProductForm.css';
 import { generateProductWithAI, generateProductImageWithAI } from '../../services/productService';
+import { useToast } from '../../components/admin/ToastContext';
 
 // D:\attar_frontend\src\components\admin\admin.css
 
 export default function ProductForm() {
+    const toast = useToast();
 
     const [aiProductName, setAiProductName] = useState('');
     const [aiLoading, setAiLoading] = useState(false);
@@ -32,6 +34,7 @@ export default function ProductForm() {
 
     const handleAIFill = async () => {
         if (!aiProductName.trim()) {
+            toast.error('Enter a product name for AI fill.');
             return;
         }
 
@@ -46,8 +49,10 @@ export default function ProductForm() {
                 ...current,
                 ...product
             }));
+            toast.success('Product details filled by AI.');
         } catch (error) {
             console.error('AI fill error:', error);
+            toast.error(error?.message || 'AI fill failed. Please try again.');
         } finally {
             setAiLoading(false);
         }
@@ -67,8 +72,10 @@ export default function ProductForm() {
             });
 
             setAiImage(image);
+            toast.success('AI image generated.');
         } catch (error) {
             console.error('AI image generation error:', error);
+            toast.error(error?.message || 'AI image generation failed. Please try again.');
         } finally {
             setAiImageLoading(false);
         }

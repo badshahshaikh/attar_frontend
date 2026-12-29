@@ -1534,6 +1534,96 @@
     border: 1px solid var(--admin-success-border);
 }
 
+/* ── Admin toasts (mounted by ToastProvider in AdminLayout) ── */
+.admin-toast-viewport {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 1200;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(360px, calc(100vw - 32px));
+    pointer-events: none;
+}
+
+.admin-toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--admin-success-border);
+    background: var(--admin-success-bg);
+    color: var(--admin-success-text);
+    font-size: 0.88rem;
+    line-height: 1.45;
+    box-shadow: 0 8px 28px rgba(18, 15, 12, 0.18);
+    pointer-events: auto;
+    animation: admin-toast-in 0.22s ease;
+}
+
+.admin-toast--error {
+    border-color: var(--admin-danger-border, #b42318);
+    background: var(--admin-danger-bg, #fef3f2);
+    color: var(--admin-danger-text, #7a271a);
+}
+
+.admin-toast--info {
+    border-color: var(--color-border);
+    background: var(--color-white);
+    color: var(--color-text-primary);
+}
+
+.admin-toast-icon {
+    flex-shrink: 0;
+    display: inline-flex;
+    margin-top: 1px;
+}
+
+.admin-toast-message {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.admin-toast-close {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    opacity: 0.75;
+}
+
+.admin-toast-close:hover {
+    opacity: 1;
+}
+
+@keyframes admin-toast-in {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .admin-toast {
+        animation: none;
+    }
+}
+
 /* ── Confirmation dialog (mirrors the order modal design) ── */
 .admin-modal-overlay {
     position: fixed;

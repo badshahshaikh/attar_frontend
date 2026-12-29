@@ -1,4 +1,5 @@
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { useToast } from './ToastContext';
 
 const PHONE_PATTERN = /^[6-9]\d{9}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -66,6 +67,7 @@ const CustomerForm = React.forwardRef(function CustomerForm({
     initialValues = EMPTY_FORM,
     onDirtyChange
 }, ref) {
+    const toast = useToast();
     const isEditing = Boolean(initialValues.id);
     const formRef = useRef(null);
     const [formData, setFormData] = useState(() => ({
@@ -264,7 +266,10 @@ const CustomerForm = React.forwardRef(function CustomerForm({
 
     const handleSubmit = (event) => {
         event.preventDefault();
-        if (!validateAll()) return;
+        if (!validateAll()) {
+            toast.error('Please fix the highlighted fields.');
+            return;
+        }
 
         const submitData = {
             fullName: formData.fullName.trim(),

@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom';
 import PageHeader from '../../components/admin/PageHeader';
 import DataTable from '../../components/admin/DataTable/DataTable';
 import { fetchJson } from '../../utils/api';
+import { useToast } from '../../components/admin/ToastContext';
 import '../../styles/admin/shared/admin-shared.css';
 
 export default function Categories() {
+    const toast = useToast();
     const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -32,7 +34,10 @@ export default function Categories() {
 
     const handleAdd = async (e) => {
         e.preventDefault();
-        if (!newCategoryName.trim()) return;
+        if (!newCategoryName.trim()) {
+            toast.error('Enter a category name.');
+            return;
+        }
 
         try {
             await fetchJson('/api/catalog/categories', {
@@ -43,15 +48,20 @@ export default function Categories() {
             });
             setNewCategoryName('');
             setShowAddForm(false);
+            toast.success('Category created successfully.');
             loadCategories();
         } catch (err) {
             setError(err.message);
+            toast.error(err.message);
         }
     };
 
     const handleEdit = async (e) => {
         e.preventDefault();
-        if (!editingCategory || !editingCategory.name.trim()) return;
+        if (!editingCategory || !editingCategory.name.trim()) {
+            toast.error('Enter a category name.');
+            return;
+        }
 
         try {
             await fetchJson(
@@ -64,9 +74,11 @@ export default function Categories() {
                 }
             );
             setEditingCategory(null);
+            toast.success('Category updated successfully.');
             loadCategories();
         } catch (err) {
             setError(err.message);
+            toast.error(err.message);
         }
     };
 
@@ -77,9 +89,11 @@ export default function Categories() {
             await fetchJson(`/api/catalog/categories/${id}`, {
                 method: 'DELETE',
             });
+            toast.success('Category deleted successfully.');
             loadCategories();
         } catch (err) {
             setError(err.message);
+            toast.error(err.message);
         }
     };
 

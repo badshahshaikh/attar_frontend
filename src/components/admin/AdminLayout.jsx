@@ -16,6 +16,7 @@ import {
     X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { ToastProvider } from './ToastContext';
 import './admin.css';
 
 const MOBILE_BREAKPOINT = 700;
@@ -117,6 +118,7 @@ export default function AdminLayout() {
         : 'Administrator';
 
     return (
+        <ToastProvider>
         <div className="admin-shell">
             <main className="admin-main">
                 <div className="admin-topbar">
@@ -211,5 +213,6 @@ export default function AdminLayout() {
                 </div>
             </aside>
         </div>
+        </ToastProvider>
     );
 }
